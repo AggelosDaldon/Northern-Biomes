@@ -1,0 +1,22 @@
+{
+  "replace": false,
+  "values": [
+    "northern_biomes:nordic_spruce_log",
+    "northern_biomes:nordic_spruce_wood",
+    "northern_biomes:stripped_nordic_spruce_log",
+    "northern_biomes:stripped_nordic_spruce_wood",
+    "northern_biomes:nordic_spruce_planks",
+    "northern_biomes:nordic_spruce_stairs",
+    "northern_biomes:nordic_spruce_slab",
+    "northern_biomes:nordic_spruce_fence",
+    "northern_biomes:nordic_spruce_fence_gate",
+    "northern_biomes:nordic_spruce_door",
+    "northern_biomes:nordic_spruce_trapdoor",
+    "northern_biomes:nordic_spruce_button",
+    "northern_biomes:nordic_spruce_pressure_plate",
+    "northern_biomes:nordic_spruce_sign",
+    "northern_biomes:nordic_spruce_wall_sign",
+    "northern_biomes:nordic_spruce_hanging_sign",
+    "northern_biomes:nordic_spruce_wall_hanging_sign"
+  ]
+}

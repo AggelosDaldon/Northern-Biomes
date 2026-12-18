@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/button_pressed",
+  "textures": {
+    "texture": "northern_biomes:block/nordic_spruce_planks"
+  }
+}

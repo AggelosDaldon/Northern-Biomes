@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    {
+      "tag": "northern_biomes:nordic_spruce_logs"
+    }
+  ],
+  "result": {
+    "item": "northern_biomes:nordic_spruce_planks",
+    "count": 4
+  }
+}

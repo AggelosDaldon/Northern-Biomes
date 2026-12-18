@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/fence_post",
+  "textures": {
+    "texture": "northern_biomes:block/nordic_spruce_planks"
+  }
+}

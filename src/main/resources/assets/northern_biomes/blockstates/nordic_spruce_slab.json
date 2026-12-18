@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "type=bottom": {
+      "model": "northern_biomes:block/nordic_spruce_slab"
+    },
+    "type=double": {
+      "model": "northern_biomes:block/nordic_spruce_planks"
+    },
+    "type=top": {
+      "model": "northern_biomes:block/nordic_spruce_slab_top"
+    }
+  }
+}

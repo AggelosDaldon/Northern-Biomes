@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "end": "northern_biomes:block/stripped_nordic_spruce_log",
+    "side": "northern_biomes:block/stripped_nordic_spruce_log"
+  }
+}

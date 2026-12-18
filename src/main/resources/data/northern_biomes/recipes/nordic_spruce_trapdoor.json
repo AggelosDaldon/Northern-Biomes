@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "PPP",
+    "PPP"
+  ],
+  "key": {
+    "P": {
+      "item": "northern_biomes:nordic_spruce_planks"
+    }
+  },
+  "result": {
+    "item": "northern_biomes:nordic_spruce_trapdoor",
+    "count": 2
+  }
+}
