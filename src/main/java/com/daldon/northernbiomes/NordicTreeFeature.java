@@ -13,97 +13,157 @@ import net.minecraft.world.level.levelgen.feature.FeaturePlaceContext;
 import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConfiguration;
 import java.util.*;
 
-/** Tapered, asymmetric conifers; branch logs support every leaf within vanilla decay distance. */
+/** Original procedural conifers. Staggered boughs, drooping outer needles, and a narrow leader. */
 public final class NordicTreeFeature extends Feature<NoneFeatureConfiguration> {
     private final boolean giant;
     public NordicTreeFeature(boolean giant) { super(NoneFeatureConfiguration.CODEC); this.giant = giant; }
+
     @Override public boolean place(FeaturePlaceContext<NoneFeatureConfiguration> context) {
         WorldGenLevel level = context.level();
         RandomSource random = context.random();
         BlockPos origin = context.origin();
-        int height = giant ? 20 + random.nextInt(16) : 11 + random.nextInt(6);
-        int width = giant ? (random.nextInt(4) == 0 ? 3 : 2) : 1;
-        if (origin.getY() + height + 3 >= level.getMaxBuildHeight() || origin.getY() <= level.getMinBuildHeight() + 2) return false;
+        int style = random.nextInt(3); // layered, slender, wide-spreading
+        int height = giant ? (style == 1 ? 32 + random.nextInt(9) : 26 + random.nextInt(12)) : 8 + random.nextInt(7);
+        int width = giant ? (style == 2 && random.nextInt(4) == 0 ? 3 : 2) : 1;
         int center = width / 2;
+        if (origin.getY() + height + 4 >= level.getMaxBuildHeight() || origin.getY() <= level.getMinBuildHeight() + 3) return false;
         Map<BlockPos, Direction.Axis> logs = new LinkedHashMap<>();
-        Set<BlockPos> foliage = new HashSet<>();
-        // Root platform: accept only shallow, dirt-covered terrain.
-        for (int x = 0; x < width; x++) for (int z = 0; z < width; z++) {
-            BlockPos base = origin.offset(x, 0, z);
-            if (!soil(level, base.below()) || !replaceable(level, base)) return false;
+        Set<BlockPos> foliage = new LinkedHashSet<>();
+        BlockPos core = origin.offset(center, 0, center);
+        // A 2x2 sapling remains the anchor. Natural trees may span a shallow dip,
+        // but no solid player blocks, fluids or existing trunks are overwritten.
+        Set<BlockPos> raisedSoil=new HashSet<>();
+        for (int x=0; x<width; x++) for (int z=0; z<width; z++) {
+            BlockPos base = origin.offset(x,0,z);
+            if(giant&&soil(level,base)&&replaceable(level,base.above())){raisedSoil.add(base);continue;}
+            BlockPos foot = base;
+            while (foot.getY() > origin.getY()-2 && replaceable(level, foot.below())) foot=foot.below();
+            if (!soil(level,foot.below()) || !replaceable(level,foot)) return false;
+            for (int y=foot.getY();y<origin.getY();y++) logs.put(new BlockPos(base.getX(), y, base.getZ()), Direction.Axis.Y);
         }
-        for (int y = 0; y < height; y++) {
-            int w = y < height * .63 ? width : y < height * .83 ? Math.min(width, 2) : 1;
-            int off = w == 1 ? center : 0;
-            for (int x = 0; x < w; x++) for (int z = 0; z < w; z++)
-                logs.put(origin.offset(off + x, y, off + z), Direction.Axis.Y);
+        // Taper the thick base into a narrow, continuous central leader.
+        for (int y=0;y<height;y++) {
+            int w = y < height*.32 ? width : y < height*.57 ? Math.min(width,2) : 1;
+            int off = w==1 ? center : 0;
+            for(int x=0;x<w;x++) for(int z=0;z<w;z++){BlockPos p=origin.offset(off+x,y,off+z);if(!raisedSoil.contains(p))logs.put(p,Direction.Axis.Y);}
         }
-        // Roots rise a little above grass, never overwrite player blocks or stone.
-        if (giant) for (Direction dir : Direction.Plane.HORIZONTAL) {
-            BlockPos p = origin.offset(center, 0, center).relative(dir, width == 3 ? 2 : 1);
-            for (int j = 0; j < 1 + random.nextInt(2); j++, p = p.relative(dir)) {
-                if (replaceable(level, p) && soil(level, p.below())) logs.putIfAbsent(p, dir.getAxis());
+        if (giant) for (Direction dir:Direction.Plane.HORIZONTAL) {
+            int distance = width == 3 ? 2 : 1;
+            int rootLength = 1 + random.nextInt(3);
+            for(int j=0;j<rootLength;j++) {
+                BlockPos p=core.relative(dir,distance+j);
+                if (level.ensureCanWrite(p) && replaceable(level,p) && soil(level,p.below())) logs.putIfAbsent(p,dir.getAxis());
+                else break;
             }
         }
-        // Irregular branch whorls. Wider lower branches, progressively shorter crown.
-        int start = giant ? 5 + random.nextInt(4) : 3;
-        for (int y = start; y < height - 2; y += 2 + random.nextInt(2)) {
-            double fraction = (double)(height - y) / (height - start);
-            int maxLength = (int)Math.round((giant ? 5.2 : 3.2) * fraction + 1);
-            int skip = random.nextInt(4);
-            int directionIndex = 0;
-            for (Direction dir : Direction.Plane.HORIZONTAL) {
-                if (directionIndex++ == skip && random.nextBoolean()) continue;
-                int length = Math.max(1, maxLength - random.nextInt(3));
-                BlockPos branch = origin.offset(center, y, center);
-                for (int n = 1; n <= length; n++) {
-                    BlockPos next = branch.relative(dir, n).above(n > length - 2 && length > 3 ? 1 : 0);
-                    // Connect upward tips with an extra vertical block.
-                    if (n == length - 1 && length > 3) logs.putIfAbsent(next.below(), dir.getAxis());
-                    logs.putIfAbsent(next, dir.getAxis());
-                    int radius = n == length ? 1 : 2;
-                    for (int dx = -radius; dx <= radius; dx++) for (int dz = -radius; dz <= radius; dz++)
-                        for (int dy = -1; dy <= 1; dy++) {
-                            if (Math.abs(dx) + Math.abs(dz) + Math.abs(dy) > radius + 1) continue;
-                            if (Math.abs(dx) + Math.abs(dz) == radius + 1 && random.nextInt(4) == 0) continue;
-                            foliage.add(next.offset(dx, dy, dz));
-                        }
-                }
+        // Branches are placed in offset whorls with gaps, not spherical foliage or
+        // repeated perfect cones. Each bough has its own direction, droop and tips.
+        int first = giant ? (style==1 ? 5+random.nextInt(2) : 7+random.nextInt(3)) : 2;
+        double maxReach = giant ? (style==1 ? 5.9 : style==2 ? 9.0 : 8.2) : 3.2;
+        double phase = random.nextDouble()*Math.PI*2;
+        for(int y=first, whorl=0; y<height-3; whorl++) {
+            double fraction=(double)(height-y)/(height-first);
+            double reach=1.05+maxReach*Math.pow(fraction,0.82);
+            int arms=giant ? (style==0 ? 4+random.nextInt(2) : style==1?4:5+random.nextInt(2)) : (reach>3 ? 4 : 3);
+            double spin = phase+whorl*1.17+random.nextDouble()*.65;
+            for(int arm=0;arm<arms;arm++) {
+                double angle=spin+2*Math.PI*arm/arms+(random.nextDouble()-.5)*.49;
+                double asymmetry=giant&&style!=1?.86+.14*Math.cos(angle-phase):1;
+                double length=Math.max(1.0,reach*asymmetry*(.72+random.nextDouble()*.40));
+                int lift=(random.nextInt(3)==0 && giant) ? 1 : 0;
+                BlockPos start=core.above(y+lift);
+                // Low branches hang at their tips; upper boughs gently rise into the spire.
+                double droop=(giant?1.6:.65)*(0.55+random.nextDouble()*.65)*fraction;
+                if(style==1)droop*=.75;
+                branch(logs,foliage,start,angle,length,droop,giant,style,fraction,random);
             }
+            // Bridge only the core of nearby whorls, keeping visible outer gaps.
+            lobe(foliage,core.above(y+1),0,giant?1.6:1.50,giant?1.45:1.4,giant?1.6:1.5,random);
+            y += giant ? (style==0 ? (fraction>.4?5+random.nextInt(2):4) : style==1?3+random.nextInt(3):5+random.nextInt(2)) : 2+random.nextInt(2);
         }
-        for (int y = height - 4; y <= height + 1; y++) {
-            int radius = y >= height ? 0 : (y >= height - 2 ? 1 : 2);
-            for (int x = -radius; x <= radius; x++) for (int z = -radius; z <= radius; z++)
-                if (Math.abs(x) + Math.abs(z) <= radius + 1) foliage.add(origin.offset(center + x, y, center + z));
+        // Compact crown and tapered needle-covered pointed tip.
+        for (int y=height-(giant?7:4); y<=height+1; y++) {
+            double t = (double)(height+1-y)/(giant?8:5);
+            double r = .55 + (giant?(style==1?1.9:2.55):1.85)*Math.max(0,t);
+            lobe(foliage,core.above(y),phase,r,r, .8,random);
         }
-        // Validate the full trunk and branches before changing anything. Worldgen may only write within its region.
-        for (BlockPos p : logs.keySet()) if (!level.ensureCanWrite(p) || !replaceable(level, p)) return false;
+        foliage.add(core.above(height+1));
+        // Check before modifying anything. Bushes and grass may be replaced,
+        // trunks, rocks, containers and structures cannot.
+        for(BlockPos p:logs.keySet()) if(!level.ensureCanWrite(p) || !replaceable(level,p))return false;
         foliage.removeAll(logs.keySet());
-        foliage.removeIf(p -> !level.ensureCanWrite(p) || !replaceable(level, p));
-        // Work out exact distance from support, so custom leaves decay normally after chopping.
-        Map<BlockPos, Integer> distances = new HashMap<>();
-        ArrayDeque<BlockPos> queue = new ArrayDeque<>();
-        for (BlockPos p : logs.keySet()) { distances.put(p, 0); queue.add(p); }
-        while (!queue.isEmpty()) {
-            BlockPos p = queue.removeFirst(); int d = distances.get(p);
-            if (d >= 6) continue;
-            for (Direction dir : Direction.values()) {
-                BlockPos neighbor = p.relative(dir);
-                if (foliage.contains(neighbor) && !distances.containsKey(neighbor)) {
-                    distances.put(neighbor, d + 1); queue.addLast(neighbor);
-                }
+        foliage.removeIf(p-> !level.ensureCanWrite(p)||!replaceable(level,p));
+        // Vanilla's six-block leaf-support distance is maintained along every bough.
+        Map<BlockPos,Integer> distance=new HashMap<>(); ArrayDeque<BlockPos> queue=new ArrayDeque<>();
+        for(BlockPos p:logs.keySet()){distance.put(p,0);queue.add(p);}
+        while(!queue.isEmpty()){
+            BlockPos p=queue.removeFirst();int d=distance.get(p);if(d>=6)continue;
+            for(Direction dir:Direction.values()){
+                BlockPos q=p.relative(dir);
+                if(foliage.contains(q)&&!distance.containsKey(q)){distance.put(q,d+1);queue.addLast(q);}
             }
         }
-        for (var entry : logs.entrySet()) level.setBlock(entry.getKey(), NorthernBiomes.LOG.get().defaultBlockState().setValue(RotatedPillarBlock.AXIS, entry.getValue()), 2);
-        for (BlockPos p : foliage) {
-            Integer d = distances.get(p);
-            if (d != null) level.setBlock(p, NorthernBiomes.LEAVES.get().defaultBlockState().setValue(LeavesBlock.DISTANCE, d), 2);
-        }
+        BlockState wood=NorthernBiomes.LOG.get().defaultBlockState(),leaf=NorthernBiomes.LEAVES.get().defaultBlockState();
+        for(var e:logs.entrySet())level.setBlock(e.getKey(),wood.setValue(RotatedPillarBlock.AXIS,e.getValue()),2);
+        for(BlockPos p:foliage){Integer d=distance.get(p);if(d!=null)level.setBlock(p,leaf.setValue(LeavesBlock.DISTANCE,d),2);}
         return true;
     }
-    private static boolean soil(WorldGenLevel level, BlockPos p) { return level.getBlockState(p).is(BlockTags.DIRT); }
-    private static boolean replaceable(WorldGenLevel level, BlockPos p) {
-        BlockState s = level.getBlockState(p);
-        return s.getFluidState().isEmpty() && (s.isAir() || s.is(BlockTags.LEAVES) || s.is(NorthernBiomes.SAPLING.get()) || s.canBeReplaced());
+
+    private static void branch(Map<BlockPos,Direction.Axis> logs,Set<BlockPos> foliage,BlockPos start,double angle,double length,double droop,boolean giant,int style,double fraction,RandomSource random){
+        double dx=Math.cos(angle),dz=Math.sin(angle);
+        BlockPos previous=start,forkAnchor=start;
+        int steps=Math.max(2,(int)Math.ceil(length*1.7));
+        for(int i=1;i<=steps;i++){
+            double t=(double)i/steps;
+            // Bough profile: a small upward shoulder, then a soft downturned end.
+            int y=(int)Math.round(.55*Math.sin(t*Math.PI)-droop*t*t);
+            BlockPos target=start.offset((int)Math.round(dx*length*t),y,(int)Math.round(dz*length*t));
+            if(!target.equals(previous)){
+                if(giant||t<.62)connect(logs,previous,target);previous=target;
+            }
+            if(t<=.62)forkAnchor=target;
+            if(t<.16)continue;
+            double fullness=(giant?(style==0?1.65:1.75):1.60)+(giant?.72:.48)*fraction;
+            double bulb=fullness*(.63+.42*Math.sin(Math.PI*t));
+            double ry=(giant?(style==0?1.0:1.15):1.0)+(giant?.33:.40)*fraction;
+            if(i%2==0||i==steps){
+                // Clustered needles surround the branch and spill downward near its end.
+                lobe(foliage,target.above(i==steps?0:1),angle,bulb,bulb*.82,ry,random);
+                if(giant&&t>.58&&random.nextInt(style==0?3:2)==0)lobe(foliage,target.below(1),angle,bulb*.74,bulb*.72,1.1+fraction*.42,random);
+            }
+        }
+        // Irregular forklets create soft scalloped profiles rather than straight arms.
+        if(giant&&length>4.5&&random.nextInt(style==0?3:2)!=0){
+            double side=random.nextBoolean()?1:-1;
+            double forkAngle=angle+side*(.57+random.nextDouble()*.44);
+            BlockPos forkBase=forkAnchor;
+            BlockPos forkEnd=forkBase.offset((int)Math.round(Math.cos(forkAngle)*2.5),-1,(int)Math.round(Math.sin(forkAngle)*2.5));
+            connect(logs,forkBase,forkEnd);
+            lobe(foliage,forkEnd, forkAngle,1.9,1.6,1.7,random);
+            lobe(foliage,forkEnd.below(1),forkAngle,1.25,1.2,1.3,random);
+        }
+        lobe(foliage,previous,angle,giant?1.6:1.35,giant?1.25:1.25,giant?1.45:1.35,random);
+    }
+
+    private static void connect(Map<BlockPos,Direction.Axis> logs, BlockPos from,BlockPos to){
+        BlockPos p=from;
+        while(p.getX()!=to.getX()){p=p.offset(Integer.signum(to.getX()-p.getX()),0,0);logs.putIfAbsent(p,Direction.Axis.X);}
+        while(p.getZ()!=to.getZ()){p=p.offset(0,0,Integer.signum(to.getZ()-p.getZ()));logs.putIfAbsent(p,Direction.Axis.Z);}
+        while(p.getY()!=to.getY()){p=p.offset(0,Integer.signum(to.getY()-p.getY()),0);logs.putIfAbsent(p,Direction.Axis.Y);}
+    }
+
+    private static void lobe(Set<BlockPos> foliage,BlockPos p,double angle,double along,double across,double vertical,RandomSource random){
+        int r=(int)Math.ceil(Math.max(along,across));int h=(int)Math.ceil(vertical);
+        double c=Math.cos(angle),s=Math.sin(angle);
+        for(int x=-r;x<=r;x++)for(int z=-r;z<=r;z++)for(int y=-h;y<=h;y++){
+            double a=(x*c+z*s)/along,b=(-x*s+z*c)/across,v=y/vertical;
+            double d=a*a+b*b+v*v;
+            if(d<=.67 || (d<=1.12 && random.nextFloat()<(d<.94?.91F:.42F)))foliage.add(p.offset(x,y,z));
+        }
+    }
+    private static boolean soil(WorldGenLevel level,BlockPos p){return level.getBlockState(p).is(BlockTags.DIRT);}
+    private static boolean replaceable(WorldGenLevel level,BlockPos p){
+        BlockState s=level.getBlockState(p);
+        return s.getFluidState().isEmpty() && (s.isAir() || s.is(BlockTags.LEAVES) || s.is(NorthernBiomes.SAPLING.get()) || s.is(NorthernBiomes.SHRUB.get()) || s.is(NorthernBiomes.GRASS.get()) || s.canBeReplaced());
     }
 }

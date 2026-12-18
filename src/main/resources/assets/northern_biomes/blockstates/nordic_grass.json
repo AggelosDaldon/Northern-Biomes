@@ -1,0 +1,18 @@
+{
+  "variants": {
+    "": [
+      {
+        "model": "northern_biomes:block/nordic_grass",
+        "weight": 5
+      },
+      {
+        "model": "northern_biomes:block/nordic_grass_lush",
+        "weight": 3
+      },
+      {
+        "model": "northern_biomes:block/nordic_grass_short",
+        "weight": 2
+      }
+    ]
+  }
+}

@@ -4,6 +4,7 @@ import com.mojang.datafixers.util.Pair;
 import net.minecraft.client.model.ListModel;
 import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.entity.BoatRenderer;
+import net.minecraft.client.renderer.entity.MobRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.vehicle.Boat;
@@ -16,9 +17,16 @@ import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 @Mod.EventBusSubscriber(modid=NorthernBiomes.ID, bus=Mod.EventBusSubscriber.Bus.MOD, value=Dist.CLIENT)
 public final class NordicClient {
     @SubscribeEvent public static void setup(FMLClientSetupEvent event) { event.enqueueWork(() -> Sheets.addWoodType(NorthernBiomes.WOOD_TYPE)); }
+    @SubscribeEvent public static void layers(EntityRenderersEvent.RegisterLayerDefinitions event){event.registerLayerDefinition(ReindeerModel.LAYER,ReindeerModel::createLayer);}
     @SubscribeEvent public static void renderers(EntityRenderersEvent.RegisterRenderers event) {
+        event.registerEntityRenderer(NorthernBiomes.REINDEER.get(),ReindeerRenderer::new);
         event.registerEntityRenderer(NorthernBiomes.BOAT_ENTITY.get(), ctx -> new Renderer(ctx, false));
         event.registerEntityRenderer(NorthernBiomes.CHEST_BOAT_ENTITY.get(), ctx -> new Renderer(ctx, true));
+    }
+    private static final class ReindeerRenderer extends MobRenderer<ReindeerEntity,ReindeerModel>{
+        private static final ResourceLocation BROWN=NorthernBiomes.id("textures/entity/reindeer/reindeer.png"),GRAY=NorthernBiomes.id("textures/entity/reindeer/reindeer_gray.png");
+        ReindeerRenderer(EntityRendererProvider.Context ctx){super(ctx,new ReindeerModel(ctx.bakeLayer(ReindeerModel.LAYER)),.68F);}
+        @Override public ResourceLocation getTextureLocation(ReindeerEntity animal){return animal.getCoat()==1?GRAY:BROWN;}
     }
     private static final class Renderer extends BoatRenderer {
         private final ResourceLocation texture;

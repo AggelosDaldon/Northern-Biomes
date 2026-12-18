@@ -8,7 +8,7 @@
   },
   "downfall": 0.77,
   "effects": {
-    "fog_color": 12900575,
+    "fog_color": 12965336,
     "mood_sound": {
       "block_search_extent": 8,
       "offset": 2.0,
@@ -18,8 +18,8 @@
     "sky_color": 8893650,
     "water_color": 4357021,
     "water_fog_color": 1521733,
-    "grass_color": 7902565,
-    "foliage_color": 5141595
+    "grass_color": 7704153,
+    "foliage_color": 6322767
   },
   "features": [
     [],
@@ -77,15 +77,18 @@
       "northern_biomes:nordic_forest_floor",
       "minecraft:patch_large_fern",
       "northern_biomes:nordic_spruce_tree",
+      "northern_biomes:nordic_spruce_small",
       "minecraft:flower_default",
       "minecraft:patch_grass_taiga_2",
       "minecraft:brown_mushroom_taiga",
       "minecraft:red_mushroom_taiga",
       "minecraft:patch_sugar_cane",
-      "minecraft:patch_berry_common"
+      "minecraft:patch_berry_common",
+      "northern_biomes:nordic_undergrowth"
     ],
     [
-      "minecraft:freeze_top_layer"
+      "minecraft:freeze_top_layer",
+      "northern_biomes:nordic_reindeer_herd"
     ]
   ],
   "has_precipitation": true,
@@ -105,25 +108,25 @@
         "type": "minecraft:sheep",
         "maxCount": 4,
         "minCount": 4,
-        "weight": 12
+        "weight": 8
       },
       {
         "type": "minecraft:pig",
         "maxCount": 4,
         "minCount": 4,
-        "weight": 10
+        "weight": 4
       },
       {
         "type": "minecraft:chicken",
         "maxCount": 4,
         "minCount": 4,
-        "weight": 10
+        "weight": 5
       },
       {
         "type": "minecraft:cow",
         "maxCount": 4,
         "minCount": 4,
-        "weight": 8
+        "weight": 5
       },
       {
         "type": "minecraft:wolf",
@@ -135,13 +138,19 @@
         "type": "minecraft:rabbit",
         "maxCount": 3,
         "minCount": 2,
-        "weight": 4
+        "weight": 7
       },
       {
         "type": "minecraft:fox",
         "maxCount": 4,
         "minCount": 2,
         "weight": 8
+      },
+      {
+        "type": "northern_biomes:reindeer",
+        "minCount": 3,
+        "maxCount": 6,
+        "weight": 30
       }
     ],
     "misc": [],
@@ -206,5 +215,6 @@
     "water_ambient": [],
     "water_creature": []
   },
-  "temperature": 0.23
+  "temperature": 0.23,
+  "creature_spawn_probability": 0.12
 }

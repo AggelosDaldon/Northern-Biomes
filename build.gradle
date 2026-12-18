@@ -209,3 +209,6 @@ publishing {
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8' // Use the UTF-8 charset for Java compilation
 }
+
+// Permit interactive console commands in the development server.
+tasks.matching { it.name == 'runServer' && it instanceof JavaExec }.configureEach { standardInput = System.in }

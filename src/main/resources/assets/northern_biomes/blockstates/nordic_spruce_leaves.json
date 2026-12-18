@@ -1,7 +1,18 @@
 {
   "variants": {
-    "": {
-      "model": "northern_biomes:block/nordic_spruce_leaves"
-    }
+    "": [
+      {
+        "model": "northern_biomes:block/nordic_spruce_leaves",
+        "weight": 5
+      },
+      {
+        "model": "northern_biomes:block/nordic_spruce_leaves_deep",
+        "weight": 3
+      },
+      {
+        "model": "northern_biomes:block/nordic_spruce_leaves_tips",
+        "weight": 2
+      }
+    ]
   }
 }

@@ -23,5 +23,12 @@
   "item.northern_biomes.nordic_spruce_boat": "Nordic Spruce Boat",
   "entity.northern_biomes.nordic_spruce_boat": "Nordic Spruce Boat",
   "item.northern_biomes.nordic_spruce_chest_boat": "Nordic Spruce Chest Boat",
-  "entity.northern_biomes.nordic_spruce_chest_boat": "Nordic Spruce Chest Boat"
+  "entity.northern_biomes.nordic_spruce_chest_boat": "Nordic Spruce Chest Boat",
+  "block.northern_biomes.nordic_shrub": "Nordic Shrub",
+  "block.northern_biomes.nordic_grass": "Nordic Grass",
+  "entity.northern_biomes.reindeer": "Reindeer",
+  "item.northern_biomes.reindeer_spawn_egg": "Reindeer Spawn Egg",
+  "subtitles.northern_biomes.reindeer.ambient": "Reindeer grunts",
+  "subtitles.northern_biomes.reindeer.hurt": "Reindeer hurts",
+  "subtitles.northern_biomes.reindeer.death": "Reindeer dies"
 }

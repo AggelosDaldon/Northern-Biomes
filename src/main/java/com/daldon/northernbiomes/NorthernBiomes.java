@@ -33,6 +33,7 @@ public final class NorthernBiomes {
     public static final ResourceKey<Biome> NORDIC_TAIGA = ResourceKey.create(Registries.BIOME, id("nordic_taiga"));
     public static final DeferredRegister<Block> BLOCKS = DeferredRegister.create(ForgeRegistries.BLOCKS, ID);
     public static final DeferredRegister<Item> ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, ID);
+    public static final DeferredRegister<net.minecraft.sounds.SoundEvent> SOUNDS = DeferredRegister.create(ForgeRegistries.SOUND_EVENTS, ID);
     public static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(ForgeRegistries.ENTITY_TYPES, ID);
     public static final DeferredRegister<Feature<?>> FEATURES = DeferredRegister.create(ForgeRegistries.FEATURES, ID);
     public static final DeferredRegister<CreativeModeTab> TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, ID);
@@ -68,6 +69,8 @@ public final class NorthernBiomes {
     public static final RegistryObject<Block> TRAPDOOR = block("nordic_spruce_trapdoor", () -> new TrapDoorBlock(props(Blocks.SPRUCE_TRAPDOOR), SET));
     public static final RegistryObject<Block> BUTTON = block("nordic_spruce_button", () -> new ButtonBlock(props(Blocks.SPRUCE_BUTTON), SET, 30, true));
     public static final RegistryObject<Block> PRESSURE_PLATE = block("nordic_spruce_pressure_plate", () -> new PressurePlateBlock(PressurePlateBlock.Sensitivity.EVERYTHING, props(Blocks.SPRUCE_PRESSURE_PLATE), SET));
+    public static final RegistryObject<NordicGroundPlant> SHRUB = block("nordic_shrub", () -> new NordicGroundPlant(props(Blocks.FERN), true));
+    public static final RegistryObject<NordicGroundPlant> GRASS = block("nordic_grass", () -> new NordicGroundPlant(props(Blocks.GRASS), false));
     public static final RegistryObject<LeavesBlock> LEAVES = block("nordic_spruce_leaves", () -> new LeavesBlock(props(Blocks.SPRUCE_LEAVES)));
     public static final RegistryObject<SaplingBlock> SAPLING = block("nordic_spruce_sapling", () -> new SaplingBlock(new AbstractMegaTreeGrower() {
         @Override protected ResourceKey<ConfiguredFeature<?, ?>> getConfiguredFeature(RandomSource random, boolean flowers) { return treeKey("nordic_spruce_small"); }
@@ -83,6 +86,14 @@ public final class NorthernBiomes {
     public static final RegistryObject<EntityType<NordicBoat.WithChest>> CHEST_BOAT_ENTITY = ENTITIES.register("nordic_spruce_chest_boat", () -> EntityType.Builder.<NordicBoat.WithChest>of(NordicBoat.WithChest::new, MobCategory.MISC).sized(1.375F, 0.5625F).clientTrackingRange(10).build(id("nordic_spruce_chest_boat").toString()));
     public static final RegistryObject<Item> BOAT = ITEMS.register("nordic_spruce_boat", () -> new NordicBoat.Placer(false));
     public static final RegistryObject<Item> CHEST_BOAT = ITEMS.register("nordic_spruce_chest_boat", () -> new NordicBoat.Placer(true));
+    public static final RegistryObject<EntityType<ReindeerEntity>> REINDEER = ENTITIES.register("reindeer", () -> EntityType.Builder.<ReindeerEntity>of(ReindeerEntity::new, MobCategory.CREATURE).sized(1.05F, 1.85F).clientTrackingRange(10).build(id("reindeer").toString()));
+    public static final RegistryObject<Item> REINDEER_EGG = ITEMS.register("reindeer_spawn_egg", () -> new net.minecraftforge.common.ForgeSpawnEggItem(REINDEER, 0x695447, 0xc3b794, new Item.Properties()));
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> REINDEER_AMBIENT = sound("reindeer_ambient");
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> REINDEER_HURT = sound("reindeer_hurt");
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> REINDEER_DEATH = sound("reindeer_death");
+    private static RegistryObject<net.minecraft.sounds.SoundEvent> sound(String name){return SOUNDS.register(name, () -> net.minecraft.sounds.SoundEvent.createVariableRangeEvent(id(name)));}
+    public static final RegistryObject<Feature<?>> REINDEER_HERD = FEATURES.register("nordic_reindeer_herd", NordicReindeerHerdFeature::new);
+    public static final RegistryObject<Feature<?>> UNDERGROWTH = FEATURES.register("nordic_undergrowth", NordicUndergrowthFeature::new);
     public static final RegistryObject<Feature<?>> TREE = FEATURES.register("nordic_spruce_tree", () -> new NordicTreeFeature(true));
     public static final RegistryObject<Feature<?>> SMALL_TREE = FEATURES.register("nordic_spruce_small", () -> new NordicTreeFeature(false));
     public static final RegistryObject<Feature<?>> FOREST_FLOOR = FEATURES.register("nordic_forest_floor", NordicForestFloorFeature::new);
@@ -96,8 +107,14 @@ public final class NorthernBiomes {
 
     public NorthernBiomes() {
         IEventBus bus = FMLJavaModLoadingContext.get().getModEventBus();
-        BLOCKS.register(bus); ITEMS.register(bus); FEATURES.register(bus); ENTITIES.register(bus); TABS.register(bus);
+        BLOCKS.register(bus); ITEMS.register(bus); FEATURES.register(bus); ENTITIES.register(bus); SOUNDS.register(bus); TABS.register(bus);
         bus.addListener(this::setup);
+        bus.addListener(this::attributes);
+        bus.addListener(this::spawns);
+    }
+    private void attributes(net.minecraftforge.event.entity.EntityAttributeCreationEvent event){event.put(REINDEER.get(),ReindeerEntity.attributes().build());}
+    private void spawns(net.minecraftforge.event.entity.SpawnPlacementRegisterEvent event){
+        event.register(REINDEER.get(), SpawnPlacements.Type.ON_GROUND, net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, ReindeerEntity::checkReindeerSpawn, net.minecraftforge.event.entity.SpawnPlacementRegisterEvent.Operation.REPLACE);
     }
     private void setup(FMLCommonSetupEvent event) {
         event.enqueueWork(() -> {
@@ -110,7 +127,7 @@ public final class NorthernBiomes {
             for (RegistryObject<? extends Block> b : BLOCKS.getEntries()) {
                 int encouragement = b == LEAVES ? 30 : b == LOG || b == WOOD || b == STRIPPED_LOG || b == STRIPPED_WOOD ? 5 : 5;
                 int flammability = b == LEAVES ? 60 : b == LOG || b == WOOD || b == STRIPPED_LOG || b == STRIPPED_WOOD ? 5 : 20;
-                if (b != SAPLING) ((FireBlock) Blocks.FIRE).setFlammable(b.get(), encouragement, flammability);
+                if (b != SAPLING && b != GRASS && b != SHRUB) ((FireBlock) Blocks.FIRE).setFlammable(b.get(), encouragement, flammability);
             }
         });
     }
