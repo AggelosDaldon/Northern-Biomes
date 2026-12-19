@@ -34,8 +34,8 @@ public final class NordicReindeerHerdFeature extends Feature<NoneFeatureConfigur
             var floor = level.getBlockState(p.below());
             if (!floor.is(BlockTags.DIRT) && !floor.is(Blocks.SNOW_BLOCK)) continue;
             if (!level.getFluidState(p).isEmpty()) continue;
-            var deer = NorthernBiomes.REINDEER.get().create(level.getLevel());
-            if (deer == null) continue;
+            var animal = AlpineSpawns.preferredType().create(level.getLevel());
+            if (!(animal instanceof net.minecraft.world.entity.Mob deer)) continue;
             deer.moveTo(p.getX()+.5, p.getY(), p.getZ()+.5, random.nextFloat()*360F, 0F);
             if (!level.noCollision(deer) || !deer.checkSpawnObstruction(level)) continue;
             group = deer.finalizeSpawn(level,level.getCurrentDifficultyAt(p),MobSpawnType.CHUNK_GENERATION,group,null);

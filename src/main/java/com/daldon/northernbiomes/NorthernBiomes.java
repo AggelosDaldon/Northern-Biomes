@@ -48,6 +48,12 @@ public final class NorthernBiomes {
         return block;
     }
 
+    public static final RegistryObject<Block> NORDIC_LOAM = block("nordic_loam", () -> new Block(props(Blocks.COARSE_DIRT)));
+    public static final RegistryObject<Block> NEEDLE_SOIL = block("needle_soil", () -> new Block(props(Blocks.COARSE_DIRT)));
+    public static final DeferredRegister<com.mojang.serialization.Codec<? extends net.minecraftforge.common.world.BiomeModifier>> BIOME_MODIFIERS =
+        DeferredRegister.create(ForgeRegistries.Keys.BIOME_MODIFIER_SERIALIZERS, ID);
+    public static final RegistryObject<com.mojang.serialization.Codec<? extends net.minecraftforge.common.world.BiomeModifier>> ALPINE_SPAWNS =
+        BIOME_MODIFIERS.register("alpine_spawns", () -> com.mojang.serialization.Codec.unit(AlpineSpawns.INSTANCE));
     public static final RegistryObject<RotatedPillarBlock> STRIPPED_LOG = block("stripped_nordic_spruce_log", () -> new RotatedPillarBlock(props(Blocks.STRIPPED_SPRUCE_LOG)));
     public static final RegistryObject<RotatedPillarBlock> STRIPPED_WOOD = block("stripped_nordic_spruce_wood", () -> new RotatedPillarBlock(props(Blocks.STRIPPED_SPRUCE_WOOD)));
     private static class NordicLog extends RotatedPillarBlock {
@@ -108,7 +114,7 @@ public final class NorthernBiomes {
 
     public NorthernBiomes() {
         IEventBus bus = FMLJavaModLoadingContext.get().getModEventBus();
-        BLOCKS.register(bus); ITEMS.register(bus); FEATURES.register(bus); ENTITIES.register(bus); SOUNDS.register(bus); TABS.register(bus);
+        BLOCKS.register(bus); BIOME_MODIFIERS.register(bus); ITEMS.register(bus); FEATURES.register(bus); ENTITIES.register(bus); SOUNDS.register(bus); TABS.register(bus);
         bus.addListener(this::setup);
         bus.addListener(this::attributes);
         bus.addListener(this::spawns);
@@ -128,7 +134,7 @@ public final class NorthernBiomes {
             for (RegistryObject<? extends Block> b : BLOCKS.getEntries()) {
                 int encouragement = b == LEAVES ? 30 : b == LOG || b == WOOD || b == STRIPPED_LOG || b == STRIPPED_WOOD ? 5 : 5;
                 int flammability = b == LEAVES ? 60 : b == LOG || b == WOOD || b == STRIPPED_LOG || b == STRIPPED_WOOD ? 5 : 20;
-                if (b != SAPLING && b != GRASS && b != SHRUB) ((FireBlock) Blocks.FIRE).setFlammable(b.get(), encouragement, flammability);
+                if (b != SAPLING && b != GRASS && b != SHRUB && b != NORDIC_LOAM && b != NEEDLE_SOIL) ((FireBlock) Blocks.FIRE).setFlammable(b.get(), encouragement, flammability);
             }
         });
     }

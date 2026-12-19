@@ -35,3 +35,11 @@ Nordic Taiga is cold but not permanently frozen (temperature 0.23); seasonal sno
 - Planks, stripped timber and spruce leaves now reference the game's installed spruce textures, tinted with the mod's own palette; the original Nordic log bark and cut end are unchanged. No vanilla texture copies are included.
 - Reindeer: upright neck, pale throat, dark muzzle, wide stepped antlers, five coats, spotted fawns, antlerless doe visual variants and red collars when tamed. Ownership, breeding, grazing and commands are unchanged.
 - Both biomes are included in forest, taiga, cold and coniferous biome tags. Existing chunks and trees are not replaced.
+
+### 0.5.0 — Cooler Nordic forest floor and optional Alpine Whispers integration
+
+- Nordic Loam and Needle-covered Soil replace vanilla podzol/coarse dirt patches in newly generated Nordic and Grand Nordic Taigas. Both have original 16×16 textures, dirt tags, shovel mining and loot.
+- Both biomes use cooler, muted blue-green grass color overrides.
+- With the separately installed compatible Alpine Whispers Forge port, its original reindeer spawns in our biomes instead of our standalone reindeer. Its own model, sound, riding, attack and animation code remains in the external mod. A client-only optional hook generates five different coat palettes from the installed texture, assigned deterministically by UUID. Without Alpine Whispers, Northern Biomes continues to use its original reindeer.
+- Alpine Whispers reindeer model, original artwork, animation, audio and behavior: satisfy / Alpine Whispers. Authorized integration; no Alpine Whispers files are distributed in Northern Biomes.
+- For Alpine deer, Nordic Grass also tames and heals. Owner shift-right-click with an empty hand toggles follow/stay (standing, retaining Alpine Whispers' original animations); ordinary interactions preserve the upstream mounting and riding behavior. The original Northern Biomes deer continues to sit as before.

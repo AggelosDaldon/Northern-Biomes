@@ -31,5 +31,9 @@
   "subtitles.northern_biomes.reindeer.ambient": "Reindeer grunts",
   "subtitles.northern_biomes.reindeer.hurt": "Reindeer hurts",
   "subtitles.northern_biomes.reindeer.death": "Reindeer dies",
-  "biome.northern_biomes.grand_nordic_taiga": "Grand Nordic Taiga"
+  "biome.northern_biomes.grand_nordic_taiga": "Grand Nordic Taiga",
+  "block.northern_biomes.nordic_loam": "Nordic Loam",
+  "block.northern_biomes.needle_soil": "Needle-covered Soil",
+  "message.northern_biomes.reindeer_stay": "Reindeer will stay here",
+  "message.northern_biomes.reindeer_follow": "Reindeer will follow you"
 }

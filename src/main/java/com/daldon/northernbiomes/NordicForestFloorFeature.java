@@ -9,13 +9,13 @@ import net.minecraft.world.level.levelgen.feature.Feature;
 import net.minecraft.world.level.levelgen.feature.FeaturePlaceContext;
 import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConfiguration;
 
-/** Small broken-up patches of podzol and coarse dirt, leaving most clearings green. */
+/** Small broken-up patches of Nordic loam and needle-covered soil, leaving most clearings green. */
 public final class NordicForestFloorFeature extends Feature<NoneFeatureConfiguration> {
     public NordicForestFloorFeature() { super(NoneFeatureConfiguration.CODEC); }
     @Override public boolean place(FeaturePlaceContext<NoneFeatureConfiguration> ctx) {
         var level = ctx.level(); var random = ctx.random(); var origin = ctx.origin();
         int radius = 2 + random.nextInt(4); boolean changed = false;
-        BlockState ground = random.nextInt(4) == 0 ? Blocks.COARSE_DIRT.defaultBlockState() : Blocks.PODZOL.defaultBlockState();
+        BlockState ground = random.nextInt(4) == 0 ? NorthernBiomes.NORDIC_LOAM.get().defaultBlockState() : NorthernBiomes.NEEDLE_SOIL.get().defaultBlockState();
         for (int x=-radius; x<=radius; x++) for (int z=-radius; z<=radius; z++) {
             if (x*x + z*z > radius*radius + random.nextInt(4) || random.nextInt(5)==0) continue;
             BlockPos pos = level.getHeightmapPos(Heightmap.Types.WORLD_SURFACE_WG, origin.offset(x,0,z)).below();

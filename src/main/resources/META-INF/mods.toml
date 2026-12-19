@@ -30,7 +30,7 @@ displayName="${mod_name}" #mandatory
 # A file name (in the root of the mod JAR) containing a logo for display
 #logoFile="examplemod.png" #optional
 # A text field displayed in the mod UI
-#credits="" #optional
+credits="Optional Alpine Whispers compatibility: original reindeer model, animations and sounds by satisfy." #optional
 # A text field displayed in the mod UI
 authors="${mod_authors}" #optional
 # Display Test controls the display for your mod in the server connection screen
@@ -82,5 +82,12 @@ description='''${mod_description}'''
 modId="terrablender"
 mandatory=true
 versionRange="[3.0.1.10,4)"
+ordering="AFTER"
+side="BOTH"
+
+[[dependencies.${mod_id}]]
+modId="alpinewhispers"
+mandatory=false
+versionRange="[1.0,)"
 ordering="AFTER"
 side="BOTH"
