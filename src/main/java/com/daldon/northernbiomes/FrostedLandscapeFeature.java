@@ -46,8 +46,8 @@ public final class FrostedLandscapeFeature extends Feature<NoneFeatureConfigurat
         }
         // Rare, small, flat-surface ice ponds. Trying a few candidate centers prevents
         // a single rock or slope from suppressing all ponds in an otherwise flat chunk.
-        if(random.nextInt(5)==0){
-            for(int i=0;i<4;i++){
+        if(random.nextInt(3)==0){
+            for(int i=0;i<12;i++){
                 int x=minX+5+random.nextInt(6),z=minZ+5+random.nextInt(6);
                 if(frozenPond(level,random,x,z)){changed=true;break;}
             }
@@ -55,7 +55,7 @@ public final class FrostedLandscapeFeature extends Feature<NoneFeatureConfigurat
         return changed;
     }
     private static boolean frozenPond(WorldGenLevel level,RandomSource random,int cx,int cz){
-        int rx=3+random.nextInt(2),rz=3+random.nextInt(2);
+        int rx=2+random.nextInt(2),rz=2+random.nextInt(2);
         List<BlockPos> basin=new ArrayList<>();Set<Long> footprint=new HashSet<>();
         int low=Integer.MAX_VALUE,high=Integer.MIN_VALUE;
         for(int dx=-rx;dx<=rx;dx++)for(int dz=-rz;dz<=rz;dz++){
@@ -66,13 +66,23 @@ public final class FrostedLandscapeFeature extends Feature<NoneFeatureConfigurat
             low=Math.min(low,p.getY());high=Math.max(high,p.getY());
             basin.add(p);footprint.add(key(p.getX(),p.getZ()));
         }
-        if(basin.size()<16||high-low>1||low<level.getMinBuildHeight()+5)return false;
+        if(basin.size()<12||high-low>2||low<level.getMinBuildHeight()+5)return false;
+        // The lowest adjacent snow cap sets the pond elevation, so a little natural
+        // undulation is acceptable without opening an accidental water channel.
+        for(BlockPos p:basin)for(var side:net.minecraft.core.Direction.Plane.HORIZONTAL){
+            BlockPos neighbor=p.relative(side);
+            if(footprint.contains(key(neighbor.getX(),neighbor.getZ())))continue;
+            BlockPos rim=ground(level,neighbor.getX(),neighbor.getZ());
+            if(!frost(level,rim)||!level.getBlockState(rim).is(Blocks.SNOW_BLOCK))return false;
+            low=Math.min(low,rim.getY());
+        }
+        if(high-low>2)return false;
         // The entire pond and its 1-block shore must be supported. A natural 1-block
         // water layer sits below the ice and is sealed by remaining soil around the rim.
         for(BlockPos p:basin){
             for(int y=low-1;y<=p.getY();y++){
                 BlockPos q=new BlockPos(p.getX(),y,p.getZ());
-                if(!frost(level,q)||!solidSoil(level.getBlockState(q)))return false;
+                if(!level.ensureCanWrite(q)||(!solidSoil(level.getBlockState(q))&&!level.getBlockState(q).is(Blocks.STONE)))return false;
             }
             BlockPos bottom=new BlockPos(p.getX(),low-2,p.getZ());
             if(!level.getBlockState(bottom).isSolidRender(level,bottom))return false;
@@ -85,16 +95,19 @@ public final class FrostedLandscapeFeature extends Feature<NoneFeatureConfigurat
                 if(!level.getBlockState(seal).isSolidRender(level,seal))return false;
             }
         }
+        boolean firstShore=true;
         for(BlockPos p:basin){
             BlockPos ice=new BlockPos(p.getX(),low,p.getZ());
-            if(p.getY()>low)level.setBlock(p,Blocks.AIR.defaultBlockState(),2);
+            for(int y=low+1;y<=p.getY();y++)level.setBlock(new BlockPos(p.getX(),y,p.getZ()),Blocks.AIR.defaultBlockState(),2);
             level.setBlock(ice.below(),Blocks.WATER.defaultBlockState(),2);
             boolean shore=false;
             for(var side:net.minecraft.core.Direction.Plane.HORIZONTAL){
                 BlockPos q=ice.relative(side);
                 if(!footprint.contains(key(q.getX(),q.getZ()))){shore=true;break;}
             }
-            level.setBlock(ice,shore&&random.nextInt(4)==0?Blocks.PACKED_ICE.defaultBlockState():Blocks.ICE.defaultBlockState(),2);
+            boolean packed=shore&&(firstShore||random.nextInt(4)==0);
+            if(packed)firstShore=false;
+            level.setBlock(ice,packed?Blocks.PACKED_ICE.defaultBlockState():Blocks.ICE.defaultBlockState(),2);
         }
         return true;
     }

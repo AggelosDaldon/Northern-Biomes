@@ -2,7 +2,7 @@
 
 A Forge 1.20.1 expansion of the northern wilderness by AggelosDaldon.
 
-## Features — 0.7.0
+## Features — 0.7.1
 - **Nordic Taiga**: open inland conifer forests, tall smaller spruce trees, darker Nordic Grass, native vegetables, loam and needle-soil clearings.
 - **Grand Nordic Taiga**: the same woodland atmosphere with original 38–52-block giant Nordic spruce trees.
 - **Frosted Nordic Taiga** and **Grand Frosted Nordic Taiga**: permanent snowy climates, snow-block forest floors, periodic natural snow drifts, frozen ponds, polar bears and snow foxes; matching smaller and giant spruce silhouettes.
@@ -18,7 +18,7 @@ Create a new world, or explore newly generated chunks in an existing world. Use 
 The two ordinary Nordic Taigas are cold but not permanently frozen (temperature 0.23); the Frosted biomes snow naturally in vanilla weather (temperatures -0.35 and -0.55). Terrain uses vanilla or the installed terrain generator, not forced flattening.
 
 ## Build
-`./gradlew build` (Java 17). Output: `build/libs/northern_biomes-0.7.0.jar`.
+`./gradlew build` (Java 17). Output: `build/libs/northern_biomes-0.7.1.jar`.
 
 ## v0.2.0 — Living Nordic Taiga
 - Redesigned original conifer generation: tall irregular mature trees with drooping, branched foliage and mixed silhouettes; one sapling grows a compact spruce; four saplings grow a giant.
@@ -67,3 +67,6 @@ The two ordinary Nordic Taigas are cold but not permanently frozen (temperature 
 - **Frosted Nordic Taiga** and **Grand Frosted Nordic Taiga** use the same smaller or giant Nordic Spruce trees respectively, snow-block ground over the existing subsoil, occasional low snow drifts and irregular little frozen ponds. The biomes are cold enough for snow precipitation, with polar bears and snow foxes. Frosted ground animal spawn predicates are extended only inside these two biomes.
 - The new biomes substitute cold climate slots through TerraBlender, not terrain noise; the small ponds and snow floor are decoration features. Wild vegetables remain in the two temperate Nordic forests. Nordic Grass sprites are darker.
 - Important: back up existing worlds first. Old custom animals, sleds and their items/inventories are removed, not migrated. Existing generated chunks keep their terrain; explore new chunks for new biomes. Nordic spruce IDs and the existing Nordic biome IDs are unchanged.
+
+### 0.7.1 — Frosted generation tuning
+- Smaller frozen ponds can generate on gentle one- or two-block undulations, and polar bears have a slightly larger spawn weight.
