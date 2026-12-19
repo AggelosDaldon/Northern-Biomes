@@ -49,7 +49,19 @@ public final class FrostedLandscapeFeature extends Feature<NoneFeatureConfigurat
         if(random.nextInt(3)==0){
             for(int i=0;i<12;i++){
                 int x=minX+5+random.nextInt(6),z=minZ+5+random.nextInt(6);
-                if(frozenPond(level,random,x,z)){changed=true;break;}
+                if(!level.getBiome(ground(level,x,z).above()).is(NorthernBiomes.GLACIAL_LAKES)&&frozenPond(level,random,x,z)){changed=true;break;}
+            }
+        }
+        if(random.nextInt(3)==0) {
+            int cx=minX+4+random.nextInt(8),cz=minZ+4+random.nextInt(8);
+            for(int dx=-3;dx<=3;dx++)for(int dz=-3;dz<=3;dz++){
+                if(dx*dx+dz*dz>7+random.nextInt(4))continue;
+                BlockPos p=ground(level,cx+dx,cz+dz);
+                if(frost(level,p)&&level.getBiome(p.above()).is(NorthernBiomes.DEEP_FROZEN_TAIGA)
+                        &&level.getBlockState(p).is(Blocks.SNOW_BLOCK)){
+                    level.setBlock(p,random.nextInt(14)==0?Blocks.BLUE_ICE.defaultBlockState():Blocks.PACKED_ICE.defaultBlockState(),2);
+                    changed=true;
+                }
             }
         }
         return changed;
@@ -62,7 +74,7 @@ public final class FrostedLandscapeFeature extends Feature<NoneFeatureConfigurat
             double d=(double)(dx*dx)/(rx*rx)+(double)(dz*dz)/(rz*rz);
             if(d>1.0)continue;
             BlockPos p=ground(level,cx+dx,cz+dz);
-            if(!frost(level,p)||!level.getBlockState(p).is(Blocks.SNOW_BLOCK)||!level.isEmptyBlock(p.above()))return false;
+            if(!frost(level,p)||level.getBiome(p.above()).is(NorthernBiomes.GLACIAL_LAKES)||!level.getBlockState(p).is(Blocks.SNOW_BLOCK)||!level.isEmptyBlock(p.above()))return false;
             low=Math.min(low,p.getY());high=Math.max(high,p.getY());
             basin.add(p);footprint.add(key(p.getX(),p.getZ()));
         }

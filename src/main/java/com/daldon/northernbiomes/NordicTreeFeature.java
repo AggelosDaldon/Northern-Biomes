@@ -92,7 +92,7 @@ public final class NordicTreeFeature extends Feature<NoneFeatureConfiguration> {
         // trunks, rocks, containers and structures cannot.
         for(BlockPos p:logs.keySet()) if(!level.ensureCanWrite(p) || !replaceable(level,p))return false;
         foliage.removeAll(logs.keySet());
-        foliage.removeIf(p-> !level.ensureCanWrite(p)||!replaceable(level,p));
+        foliage.removeIf(p-> !level.ensureCanWrite(p)||!replaceable(level,p)||NorthernBiomes.barren(level.getBiome(p)));
         // Vanilla's six-block leaf-support distance is maintained along every bough.
         Map<BlockPos,Integer> distance=new HashMap<>(); ArrayDeque<BlockPos> queue=new ArrayDeque<>();
         for(BlockPos p:logs.keySet()){distance.put(p,0);queue.add(p);}

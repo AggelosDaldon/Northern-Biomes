@@ -14,7 +14,7 @@ public final class NordicCropPatchFeature extends Feature<NoneFeatureConfigurati
   boolean changed=false;
   for(int k=0;k<8;k++){
    BlockPos p=level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,origin.offset(random.nextInt(5)-2,0,random.nextInt(5)-2));
-   if(!level.ensureCanWrite(p)||!level.isEmptyBlock(p)||!level.getBlockState(p.below()).is(BlockTags.DIRT)||!(level.getBiome(p).is(NorthernBiomes.NORDIC_TAIGA)||level.getBiome(p).is(NorthernBiomes.GRAND_NORDIC_TAIGA)))continue;
+   if(!level.ensureCanWrite(p)||!level.isEmptyBlock(p)||!level.getBlockState(p.below()).is(BlockTags.DIRT)||!(level.getBiome(p).is(NorthernBiomes.NORDIC_TAIGA)||level.getBiome(p).is(NorthernBiomes.GRAND_NORDIC_TAIGA)||level.getBiome(p).is(NorthernBiomes.NORDIC_MEADOW)))continue;
    level.setBlock(p,crop.defaultBlockState().setValue(CropBlock.AGE,7),2);changed=true;
   }
   return changed;

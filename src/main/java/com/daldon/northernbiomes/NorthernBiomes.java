@@ -35,8 +35,20 @@ public final class NorthernBiomes {
     public static final ResourceKey<Biome> GRAND_NORDIC_TAIGA = ResourceKey.create(Registries.BIOME, id("grand_nordic_taiga"));
     public static final ResourceKey<Biome> FROSTED_NORDIC_TAIGA = ResourceKey.create(Registries.BIOME, id("frosted_nordic_taiga"));
     public static final ResourceKey<Biome> GRAND_FROSTED_NORDIC_TAIGA = ResourceKey.create(Registries.BIOME, id("grand_frosted_nordic_taiga"));
+    public static final ResourceKey<Biome> NORDIC_MEADOW = ResourceKey.create(Registries.BIOME, id("nordic_meadow"));
+    public static final ResourceKey<Biome> NORDIC_TUNDRA = ResourceKey.create(Registries.BIOME, id("nordic_tundra"));
+    public static final ResourceKey<Biome> FROZEN_NORDIC_TUNDRA = ResourceKey.create(Registries.BIOME, id("frozen_nordic_tundra"));
+    public static final ResourceKey<Biome> GLACIAL_LAKES = ResourceKey.create(Registries.BIOME, id("glacial_lakes"));
+    public static final ResourceKey<Biome> DEEP_FROZEN_TAIGA = ResourceKey.create(Registries.BIOME, id("deep_frozen_taiga"));
+    public static boolean openLand(net.minecraft.core.Holder<Biome> biome) {
+        return biome.is(NORDIC_MEADOW) || biome.is(NORDIC_TUNDRA) || biome.is(FROZEN_NORDIC_TUNDRA);
+    }
+    public static boolean barren(net.minecraft.core.Holder<Biome> biome) {
+        return biome.is(DEEP_FROZEN_TAIGA) || biome.is(GLACIAL_LAKES);
+    }
     public static boolean frosted(net.minecraft.core.Holder<Biome> biome) {
-        return biome.is(FROSTED_NORDIC_TAIGA) || biome.is(GRAND_FROSTED_NORDIC_TAIGA);
+        return biome.is(FROSTED_NORDIC_TAIGA) || biome.is(GRAND_FROSTED_NORDIC_TAIGA) || biome.is(FROZEN_NORDIC_TUNDRA)
+            || biome.is(GLACIAL_LAKES) || biome.is(DEEP_FROZEN_TAIGA);
     }
     public static final DeferredRegister<Block> BLOCKS = DeferredRegister.create(ForgeRegistries.BLOCKS, ID);
     public static final DeferredRegister<Item> ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, ID);
@@ -111,6 +123,9 @@ public final class NorthernBiomes {
     }
     public static final RegistryObject<Item> POTATO = food("nordic_potato",3,.45F), CARROT = food("nordic_carrot",4,.65F), ONION = food("nordic_onion",3,.55F);
     public static final RegistryObject<Item> BAKED_POTATO = food("baked_nordic_potato",7,.8F), ROASTED_CARROT=food("roasted_nordic_carrot",6,.8F), ROASTED_ONION=food("roasted_nordic_onion",6,.75F);
+    public static final RegistryObject<Feature<?>> BARE_TREE = FEATURES.register("bare_nordic_spruce", BareNordicTreeFeature::new);
+    public static final RegistryObject<Feature<?>> OPEN_LAND = FEATURES.register("nordic_open_land", NordicOpenLandFeature::new);
+    public static final RegistryObject<Feature<?>> GLACIAL_LAKE = FEATURES.register("glacial_lake", GlacialLakeFeature::new);
     public static final RegistryObject<Feature<?>> WILD_CROPS=FEATURES.register("nordic_wild_crops", NordicCropPatchFeature::new);
     private static ResourceKey<ConfiguredFeature<?, ?>> treeKey(String name) { return ResourceKey.create(Registries.CONFIGURED_FEATURE, id(name)); }
 
@@ -141,14 +156,16 @@ public final class NorthernBiomes {
         // All of these vanilla ground animals retain their normal placement type and heightmap.
         event.register(type,
             (entity,level,reason,pos,random)->frosted(level.getBiome(pos))
-                && level.getBlockState(pos.below()).is(Blocks.SNOW_BLOCK)
+                && (level.getBlockState(pos.below()).is(Blocks.SNOW_BLOCK)
+                    || (type.equals(EntityType.POLAR_BEAR) && (level.getBlockState(pos.below()).is(Blocks.ICE) || level.getBlockState(pos.below()).is(Blocks.PACKED_ICE) || level.getBlockState(pos.below()).is(Blocks.BLUE_ICE))))
                 && level.getFluidState(pos).isEmpty()
                 && level.getRawBrightness(pos,0)>8,
             SpawnPlacementRegisterEvent.Operation.OR);
     }
     private void setup(FMLCommonSetupEvent event) {
         event.enqueueWork(() -> {
-            Regions.register(new NordicRegion());
+            Regions.register(new NordicRegion(false));
+            Regions.register(new NordicRegion(true));
             // Preserve all vanilla and previously registered modded sign blocks.
             var signs = new java.util.HashSet<>(BlockEntityType.SIGN.validBlocks);
             signs.add(SIGN.get()); signs.add(WALL_SIGN.get()); BlockEntityType.SIGN.validBlocks = java.util.Set.copyOf(signs);

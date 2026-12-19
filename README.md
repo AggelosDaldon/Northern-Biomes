@@ -70,3 +70,14 @@ The two ordinary Nordic Taigas are cold but not permanently frozen (temperature 
 
 ### 0.7.1 — Frosted generation tuning
 - Smaller frozen ponds can generate on gentle one- or two-block undulations, and polar bears have a slightly larger spawn weight.
+
+## 0.8.0 — Beyond the Taiga
+
+Five original northern landscapes join the four existing forests:
+- **Nordic Meadow**: grass and wildflower clearings, native wild crops, very occasional Nordic Spruce, and vanilla grazing animals.
+- **Nordic Tundra**: open pale-green ground, sparse scrub, scattered stones, foxes and rabbits.
+- **Frozen Nordic Tundra**: snowy open tundra, scattered drifts and ponds, sparse hardy vegetation, polar bears and snow foxes.
+- **Glacial Lakes**: existing cold waterways with ice/packed ice/blue ice surfaces, plus shallow 15–25 block solid-frozen basins where terrain is suitable. Lake basins are terrain-dependent.
+- **Deep Frozen Taiga**: leafless 12–18 block Nordic Spruce trunks with irregular branches, snow and ice crust, ice-blue fog/sky, ambient snowflake particles even in clear weather, sparse arctic wildlife and strays.
+
+Two TerraBlender climate palettes preserve the original forest types while allowing the new landscapes to occur naturally. No replacement of world noise settings or custom entity dependencies. These changes apply to newly generated chunks; changing the biome palette can change transitions at existing chunk boundaries.
