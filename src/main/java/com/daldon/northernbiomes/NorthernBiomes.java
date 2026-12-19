@@ -31,6 +31,7 @@ public final class NorthernBiomes {
     public static final String ID = "northern_biomes";
     public static ResourceLocation id(String path) { return new ResourceLocation(ID, path); }
     public static final ResourceKey<Biome> NORDIC_TAIGA = ResourceKey.create(Registries.BIOME, id("nordic_taiga"));
+    public static final ResourceKey<Biome> GRAND_NORDIC_TAIGA = ResourceKey.create(Registries.BIOME, id("grand_nordic_taiga"));
     public static final DeferredRegister<Block> BLOCKS = DeferredRegister.create(ForgeRegistries.BLOCKS, ID);
     public static final DeferredRegister<Item> ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, ID);
     public static final DeferredRegister<net.minecraft.sounds.SoundEvent> SOUNDS = DeferredRegister.create(ForgeRegistries.SOUND_EVENTS, ID);

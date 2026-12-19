@@ -21,7 +21,7 @@ public final class NordicReindeerHerdFeature extends Feature<NoneFeatureConfigur
         int x0 = (ctx.origin().getX() >> 4) << 4, z0 = (ctx.origin().getZ() >> 4) << 4;
         int cx = 4 + random.nextInt(8), cz = 4 + random.nextInt(8);
         BlockPos center = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, new BlockPos(x0 + cx, 0, z0 + cz));
-        if (!level.getBiome(center).is(NorthernBiomes.NORDIC_TAIGA)) return false;
+        if (!(level.getBiome(center).is(NorthernBiomes.NORDIC_TAIGA)||level.getBiome(center).is(NorthernBiomes.GRAND_NORDIC_TAIGA))) return false;
         int target = 3 + random.nextInt(4), spawned = 0;
         SpawnGroupData group = null;
         var occupied = new java.util.ArrayList<BlockPos>();
@@ -29,7 +29,7 @@ public final class NordicReindeerHerdFeature extends Feature<NoneFeatureConfigur
             int x = Math.max(2, Math.min(13, cx + random.nextInt(9) - 4));
             int z = Math.max(2, Math.min(13, cz + random.nextInt(9) - 4));
             BlockPos p = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, new BlockPos(x0+x,0,z0+z));
-            if (Math.abs(p.getY()-center.getY()) > 4 || !level.getBiome(p).is(NorthernBiomes.NORDIC_TAIGA) || !level.ensureCanWrite(p)) continue;
+            if (Math.abs(p.getY()-center.getY()) > 4 || !(level.getBiome(p).is(NorthernBiomes.NORDIC_TAIGA)||level.getBiome(p).is(NorthernBiomes.GRAND_NORDIC_TAIGA)) || !level.ensureCanWrite(p)) continue;
             if (occupied.stream().anyMatch(q -> q.distSqr(p) < 4.0)) continue;
             var floor = level.getBlockState(p.below());
             if (!floor.is(BlockTags.DIRT) && !floor.is(Blocks.SNOW_BLOCK)) continue;

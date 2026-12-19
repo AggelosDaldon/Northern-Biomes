@@ -2,8 +2,8 @@
   "parent": "minecraft:block/block",
   "ambientocclusion": true,
   "textures": {
-    "particle": "northern_biomes:block/nordic_spruce_leaves",
-    "leaf": "northern_biomes:block/nordic_spruce_leaves"
+    "particle": "minecraft:block/spruce_leaves",
+    "leaf": "minecraft:block/spruce_leaves"
   },
   "render_type": "minecraft:cutout_mipped",
   "elements": [

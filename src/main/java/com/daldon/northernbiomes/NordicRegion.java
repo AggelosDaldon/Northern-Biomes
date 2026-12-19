@@ -15,14 +15,18 @@ public final class NordicRegion extends Region {
     @Override public void addBiomes(Registry<Biome> registry, Consumer<Pair<Climate.ParameterPoint, ResourceKey<Biome>>> mapper) {
         VanillaParameterOverlayBuilder overlay = new VanillaParameterOverlayBuilder();
         for (float depth : new float[]{0.0F, 1.0F}) {
-            overlay.add(Climate.parameters(
-                Climate.Parameter.span(-0.45F, -0.15F), // cool
-                Climate.Parameter.span(-0.1F, 1.0F), // moderate to damp
-                Climate.Parameter.span(0.03F, 1.0F), // inland only
-                Climate.Parameter.span(0.05F, 0.55F), // moderate-high erosion, flatter terrain
-                Climate.Parameter.point(depth),
-                Climate.Parameter.span(-0.55F, 0.55F), // avoid peaks
-                0F), NorthernBiomes.NORDIC_TAIGA);
+            // Split the original cool inland region by humidity. Both retain the same
+            // erosion/continentalness constraints and ordinary vanilla terrain noise.
+            for (int grand=0; grand<2; grand++) {
+                overlay.add(Climate.parameters(
+                    Climate.Parameter.span(-0.45F, -0.15F),
+                    grand==1?Climate.Parameter.span(0.20F, 1.0F):Climate.Parameter.span(-0.1F, 0.20F),
+                    Climate.Parameter.span(0.03F, 1.0F),
+                    Climate.Parameter.span(0.05F, 0.55F),
+                    Climate.Parameter.point(depth),
+                    Climate.Parameter.span(-0.55F, 0.55F),
+                    0F), grand==1?NorthernBiomes.GRAND_NORDIC_TAIGA:NorthernBiomes.NORDIC_TAIGA);
+            }
         }
         overlay.build().forEach(mapper);
     }

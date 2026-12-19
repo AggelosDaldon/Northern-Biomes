@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:block/cube_all",
   "textures": {
-    "all": "northern_biomes:block/nordic_spruce_planks"
+    "all": "minecraft:block/spruce_planks"
   }
 }

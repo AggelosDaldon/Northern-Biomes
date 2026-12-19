@@ -1,7 +1,7 @@
 {
   "parent": "minecraft:block/cube_all",
   "textures": {
-    "all": "northern_biomes:block/nordic_spruce_leaves"
+    "all": "minecraft:block/spruce_leaves"
   },
   "render_type": "minecraft:cutout_mipped"
 }

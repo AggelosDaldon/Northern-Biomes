@@ -16,7 +16,7 @@ Create a new world, or explore newly generated chunks in an existing world. Use 
 Nordic Taiga is cold but not permanently frozen (temperature 0.23); seasonal snow depends on any installed season/weather mods. Terrain is biased toward flatter vanilla noise parameters, not forcibly flattened.
 
 ## Build
-`./gradlew build` (Java 17). Output: `build/libs/northern_biomes-0.3.0.jar`.
+`./gradlew build` (Java 17). Output: `build/libs/northern_biomes-0.4.0.jar`.
 
 ## v0.2.0 — Living Nordic Taiga
 - Redesigned original conifer generation: tall irregular mature trees with drooping, branched foliage and mixed silhouettes; one sapling grows a compact spruce; four saplings grow a giant.
@@ -29,3 +29,9 @@ Nordic Taiga is cold but not permanently frozen (temperature 0.23); seasonal sno
 - Original vanilla-inspired bark, growth rings, stripped wood, needle textures, and darker forest grass. Natural shrubs are now made of real persistent Nordic spruce leaves. The old shrub registry ID remains for compatibility.
 - Reindeer now use a simplified articulated model, five coat colours and three antler shapes. Collect Nordic Grass with shears, offer it to a wild reindeer to tame it. Tamed reindeer follow the owner; empty-hand right-click toggles sitting. Nordic Grass heals an injured pet. Existing reindeer remain wild until tamed.
 - Existing trees and shrubs keep their placed blocks; new structures generate only in newly generated chunks.
+
+## v0.4.0 — Two Nordic forests
+- Nordic Taiga now generates only the compact, single-trunk Nordic spruce (roughly 14–20 blocks total height). Grand Nordic Taiga generates only the giant spruce (roughly 40–54 blocks total height). Both use the same wood, undergrowth and reindeer populations; locate with /locate biome northern_biomes:grand_nordic_taiga.
+- Planks, stripped timber and spruce leaves now reference the game's installed spruce textures, tinted with the mod's own palette; the original Nordic log bark and cut end are unchanged. No vanilla texture copies are included.
+- Reindeer: upright neck, pale throat, dark muzzle, wide stepped antlers, five coats, spotted fawns, antlerless doe visual variants and red collars when tamed. Ownership, breeding, grazing and commands are unchanged.
+- Both biomes are included in forest, taiga, cold and coniferous biome tags. Existing chunks and trees are not replaced.

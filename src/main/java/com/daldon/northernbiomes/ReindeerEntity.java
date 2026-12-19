@@ -36,14 +36,17 @@ public final class ReindeerEntity extends TamableAnimal {
     public static final int COAT_COUNT=5,ANTLER_COUNT=3;
     private static final EntityDataAccessor<Integer> COAT=SynchedEntityData.defineId(ReindeerEntity.class,EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> ANTLERS=SynchedEntityData.defineId(ReindeerEntity.class,EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Boolean> DOE=SynchedEntityData.defineId(ReindeerEntity.class,EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> GRAZING=SynchedEntityData.defineId(ReindeerEntity.class,EntityDataSerializers.BOOLEAN);
     private static final Ingredient FOOD=Ingredient.of(Items.SWEET_BERRIES,Items.WHEAT);
     private float oldGrazeProgress,grazeProgress,oldSitProgress,sitProgress;
     public ReindeerEntity(EntityType<? extends ReindeerEntity> type, Level level){super(type,level);}
     public static AttributeSupplier.Builder attributes(){return Animal.createMobAttributes().add(Attributes.MAX_HEALTH,24.0).add(Attributes.MOVEMENT_SPEED,.29).add(Attributes.FOLLOW_RANGE,24.0);}
-    @Override protected void defineSynchedData(){super.defineSynchedData();entityData.define(COAT,0);entityData.define(ANTLERS,0);entityData.define(GRAZING,false);}
+    @Override protected void defineSynchedData(){super.defineSynchedData();entityData.define(COAT,0);entityData.define(ANTLERS,0);entityData.define(DOE,false);entityData.define(GRAZING,false);}
     public int getCoat(){return entityData.get(COAT);}
     private void setCoat(int v){entityData.set(COAT,Math.floorMod(v,COAT_COUNT));}
+    public boolean isDoe(){return entityData.get(DOE);}
+    private void setDoe(boolean value){entityData.set(DOE,value);}
     public int getAntlers(){return entityData.get(ANTLERS);}
     private void setAntlers(int v){entityData.set(ANTLERS,Math.floorMod(v,ANTLER_COUNT));}
     public float getSitProgress(float partial){return oldSitProgress+(sitProgress-oldSitProgress)*partial;}
@@ -108,16 +111,17 @@ public final class ReindeerEntity extends TamableAnimal {
     @Override public SpawnGroupData finalizeSpawn(ServerLevelAccessor level,DifficultyInstance difficulty,MobSpawnType reason,SpawnGroupData data,CompoundTag tag){
         setCoat(getRandom().nextInt(COAT_COUNT));
         setAntlers(getRandom().nextInt(ANTLER_COUNT));
+        setDoe(getRandom().nextBoolean());
         return super.finalizeSpawn(level,difficulty,reason,data==null?new AgeableMob.AgeableMobGroupData(.14F):data,tag);
     }
     @Override public boolean isFood(ItemStack stack){return FOOD.test(stack);}
     @Override public ReindeerEntity getBreedOffspring(ServerLevel level,AgeableMob other){
         ReindeerEntity baby=NorthernBiomes.REINDEER.get().create(level);
-        if(baby!=null){baby.setCoat(other instanceof ReindeerEntity partner && getRandom().nextBoolean()?partner.getCoat():getCoat());baby.setAntlers(getRandom().nextInt(ANTLER_COUNT));}
+        if(baby!=null){baby.setCoat(other instanceof ReindeerEntity partner && getRandom().nextBoolean()?partner.getCoat():getCoat());baby.setAntlers(getRandom().nextInt(ANTLER_COUNT));baby.setDoe(getRandom().nextBoolean());}
         return baby;
     }
-    @Override public void addAdditionalSaveData(CompoundTag tag){super.addAdditionalSaveData(tag);tag.putInt("Coat",getCoat());tag.putInt("Antlers",getAntlers());}
-    @Override public void readAdditionalSaveData(CompoundTag tag){super.readAdditionalSaveData(tag);setCoat(tag.getInt("Coat"));setAntlers(tag.contains("Antlers")?tag.getInt("Antlers"):Math.floorMod(getUUID().hashCode(),ANTLER_COUNT));}
+    @Override public void addAdditionalSaveData(CompoundTag tag){super.addAdditionalSaveData(tag);tag.putInt("Coat",getCoat());tag.putInt("Antlers",getAntlers());tag.putBoolean("Doe",isDoe());}
+    @Override public void readAdditionalSaveData(CompoundTag tag){super.readAdditionalSaveData(tag);setCoat(tag.getInt("Coat"));setAntlers(tag.contains("Antlers")?tag.getInt("Antlers"):Math.floorMod(getUUID().hashCode(),ANTLER_COUNT));setDoe(tag.contains("Doe")?tag.getBoolean("Doe"):(getUUID().hashCode()&1)==0);}
     @Override protected SoundEvent getAmbientSound(){return NorthernBiomes.REINDEER_AMBIENT.get();}
     @Override protected SoundEvent getHurtSound(DamageSource source){return NorthernBiomes.REINDEER_HURT.get();}
     @Override protected SoundEvent getDeathSound(){return NorthernBiomes.REINDEER_DEATH.get();}

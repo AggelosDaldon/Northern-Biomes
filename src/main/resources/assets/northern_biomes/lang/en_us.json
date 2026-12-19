@@ -30,5 +30,6 @@
   "item.northern_biomes.reindeer_spawn_egg": "Reindeer Spawn Egg",
   "subtitles.northern_biomes.reindeer.ambient": "Reindeer grunts",
   "subtitles.northern_biomes.reindeer.hurt": "Reindeer hurts",
-  "subtitles.northern_biomes.reindeer.death": "Reindeer dies"
+  "subtitles.northern_biomes.reindeer.death": "Reindeer dies",
+  "biome.northern_biomes.grand_nordic_taiga": "Grand Nordic Taiga"
 }

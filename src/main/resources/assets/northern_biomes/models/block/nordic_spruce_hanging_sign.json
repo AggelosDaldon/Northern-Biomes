@@ -1,5 +1,5 @@
 {
   "textures": {
-    "particle": "northern_biomes:block/stripped_nordic_spruce_log"
+    "particle": "minecraft:block/stripped_spruce_log"
   }
 }

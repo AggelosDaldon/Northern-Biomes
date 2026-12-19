@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:block/template_fence_gate_wall",
   "textures": {
-    "texture": "northern_biomes:block/nordic_spruce_planks"
+    "texture": "minecraft:block/spruce_planks"
   }
 }
