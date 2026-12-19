@@ -22,9 +22,9 @@ public final class NordicTreeFeature extends Feature<NoneFeatureConfiguration> {
         WorldGenLevel level = context.level();
         RandomSource random = context.random();
         BlockPos origin = context.origin();
-        int style = random.nextInt(3); // layered, slender, wide-spreading
-        int height = giant ? (style == 1 ? 32 + random.nextInt(9) : 26 + random.nextInt(12)) : 8 + random.nextInt(7);
-        int width = giant ? (style == 2 && random.nextInt(4) == 0 ? 3 : 2) : 1;
+        int style = random.nextInt(3); // tall spire, open whorls, gently asymmetric
+        int height = giant ? (style == 0 ? 44 + random.nextInt(9) : 38 + random.nextInt(10)) : 12 + random.nextInt(7);
+        int width = giant ? 2 : 1;
         int center = width / 2;
         if (origin.getY() + height + 4 >= level.getMaxBuildHeight() || origin.getY() <= level.getMinBuildHeight() + 3) return false;
         Map<BlockPos, Direction.Axis> logs = new LinkedHashMap<>();
@@ -43,13 +43,13 @@ public final class NordicTreeFeature extends Feature<NoneFeatureConfiguration> {
         }
         // Taper the thick base into a narrow, continuous central leader.
         for (int y=0;y<height;y++) {
-            int w = y < height*.32 ? width : y < height*.57 ? Math.min(width,2) : 1;
+            int w = y < (giant?5:1) ? width : 1;
             int off = w==1 ? center : 0;
             for(int x=0;x<w;x++) for(int z=0;z<w;z++){BlockPos p=origin.offset(off+x,y,off+z);if(!raisedSoil.contains(p))logs.put(p,Direction.Axis.Y);}
         }
         if (giant) for (Direction dir:Direction.Plane.HORIZONTAL) {
             int distance = width == 3 ? 2 : 1;
-            int rootLength = 1 + random.nextInt(3);
+            int rootLength = 1 + random.nextInt(2);
             for(int j=0;j<rootLength;j++) {
                 BlockPos p=core.relative(dir,distance+j);
                 if (level.ensureCanWrite(p) && replaceable(level,p) && soil(level,p.below())) logs.putIfAbsent(p,dir.getAxis());
@@ -58,13 +58,13 @@ public final class NordicTreeFeature extends Feature<NoneFeatureConfiguration> {
         }
         // Branches are placed in offset whorls with gaps, not spherical foliage or
         // repeated perfect cones. Each bough has its own direction, droop and tips.
-        int first = giant ? (style==1 ? 5+random.nextInt(2) : 7+random.nextInt(3)) : 2;
-        double maxReach = giant ? (style==1 ? 5.9 : style==2 ? 9.0 : 8.2) : 3.2;
+        int first = giant ? 7+random.nextInt(4) : 3+random.nextInt(2);
+        double maxReach = giant ? (style==0 ? 4.5 : style==1 ? 5.6 : 5.0) : 2.3;
         double phase = random.nextDouble()*Math.PI*2;
         for(int y=first, whorl=0; y<height-3; whorl++) {
             double fraction=(double)(height-y)/(height-first);
-            double reach=1.05+maxReach*Math.pow(fraction,0.82);
-            int arms=giant ? (style==0 ? 4+random.nextInt(2) : style==1?4:5+random.nextInt(2)) : (reach>3 ? 4 : 3);
+            double reach=.7+maxReach*Math.pow(fraction,0.88);
+            int arms=giant ? 3+random.nextInt(2) : 3;
             double spin = phase+whorl*1.17+random.nextDouble()*.65;
             for(int arm=0;arm<arms;arm++) {
                 double angle=spin+2*Math.PI*arm/arms+(random.nextDouble()-.5)*.49;
@@ -73,18 +73,18 @@ public final class NordicTreeFeature extends Feature<NoneFeatureConfiguration> {
                 int lift=(random.nextInt(3)==0 && giant) ? 1 : 0;
                 BlockPos start=core.above(y+lift);
                 // Low branches hang at their tips; upper boughs gently rise into the spire.
-                double droop=(giant?1.6:.65)*(0.55+random.nextDouble()*.65)*fraction;
+                double droop=(giant?1.9:.65)*(0.55+random.nextDouble()*.65)*fraction;
                 if(style==1)droop*=.75;
                 branch(logs,foliage,start,angle,length,droop,giant,style,fraction,random);
             }
             // Bridge only the core of nearby whorls, keeping visible outer gaps.
-            lobe(foliage,core.above(y+1),0,giant?1.6:1.50,giant?1.45:1.4,giant?1.6:1.5,random);
-            y += giant ? (style==0 ? (fraction>.4?5+random.nextInt(2):4) : style==1?3+random.nextInt(3):5+random.nextInt(2)) : 2+random.nextInt(2);
+            lobe(foliage,core.above(y+1),0,1.25,1.15,.9,random);
+            y += giant ? (fraction>.35?5+random.nextInt(2):4+random.nextInt(2)) : 3+random.nextInt(2);
         }
         // Compact crown and tapered needle-covered pointed tip.
-        for (int y=height-(giant?7:4); y<=height+1; y++) {
-            double t = (double)(height+1-y)/(giant?8:5);
-            double r = .55 + (giant?(style==1?1.9:2.55):1.85)*Math.max(0,t);
+        for (int y=height-(giant?6:4); y<=height+1; y++) {
+            double t = (double)(height+1-y)/(giant?7:5);
+            double r = .52 + (giant?1.55:1.0)*Math.max(0,t);
             lobe(foliage,core.above(y),phase,r,r, .8,random);
         }
         foliage.add(core.above(height+1));
@@ -119,30 +119,29 @@ public final class NordicTreeFeature extends Feature<NoneFeatureConfiguration> {
             int y=(int)Math.round(.55*Math.sin(t*Math.PI)-droop*t*t);
             BlockPos target=start.offset((int)Math.round(dx*length*t),y,(int)Math.round(dz*length*t));
             if(!target.equals(previous)){
-                if(giant||t<.62)connect(logs,previous,target);previous=target;
+                if(t<(giant?.84:.68))connect(logs,previous,target);previous=target;
             }
             if(t<=.62)forkAnchor=target;
             if(t<.16)continue;
-            double fullness=(giant?(style==0?1.65:1.75):1.60)+(giant?.72:.48)*fraction;
+            double fullness=(giant?1.48:1.18)+(giant?.44:.30)*fraction;
             double bulb=fullness*(.63+.42*Math.sin(Math.PI*t));
-            double ry=(giant?(style==0?1.0:1.15):1.0)+(giant?.33:.40)*fraction;
+            double ry=.98+(giant?.26:.18)*fraction;
             if(i%2==0||i==steps){
                 // Clustered needles surround the branch and spill downward near its end.
-                lobe(foliage,target.above(i==steps?0:1),angle,bulb,bulb*.82,ry,random);
-                if(giant&&t>.58&&random.nextInt(style==0?3:2)==0)lobe(foliage,target.below(1),angle,bulb*.74,bulb*.72,1.1+fraction*.42,random);
+                lobe(foliage,target.above(i==steps?0:1),angle,bulb,bulb*.87,ry,random);
+                if(giant&&t>.67&&random.nextInt(3)==0)lobe(foliage,target.below(1),angle,bulb*.77,bulb*.76,1.05,random);
             }
         }
         // Irregular forklets create soft scalloped profiles rather than straight arms.
-        if(giant&&length>4.5&&random.nextInt(style==0?3:2)!=0){
+        if(giant&&length>3.7&&random.nextInt(3)==0){
             double side=random.nextBoolean()?1:-1;
             double forkAngle=angle+side*(.57+random.nextDouble()*.44);
             BlockPos forkBase=forkAnchor;
-            BlockPos forkEnd=forkBase.offset((int)Math.round(Math.cos(forkAngle)*2.5),-1,(int)Math.round(Math.sin(forkAngle)*2.5));
+            BlockPos forkEnd=forkBase.offset((int)Math.round(Math.cos(forkAngle)*1.6),-1,(int)Math.round(Math.sin(forkAngle)*1.6));
             connect(logs,forkBase,forkEnd);
-            lobe(foliage,forkEnd, forkAngle,1.9,1.6,1.7,random);
-            lobe(foliage,forkEnd.below(1),forkAngle,1.25,1.2,1.3,random);
+            lobe(foliage,forkEnd, forkAngle,1.35,1.0,1.0,random);
         }
-        lobe(foliage,previous,angle,giant?1.6:1.35,giant?1.25:1.25,giant?1.45:1.35,random);
+        lobe(foliage,previous,angle,giant?1.55:1.2,giant?1.22:1.1,giant?1.15:1.0,random);
     }
 
     private static void connect(Map<BlockPos,Direction.Axis> logs, BlockPos from,BlockPos to){
@@ -158,7 +157,7 @@ public final class NordicTreeFeature extends Feature<NoneFeatureConfiguration> {
         for(int x=-r;x<=r;x++)for(int z=-r;z<=r;z++)for(int y=-h;y<=h;y++){
             double a=(x*c+z*s)/along,b=(-x*s+z*c)/across,v=y/vertical;
             double d=a*a+b*b+v*v;
-            if(d<=.67 || (d<=1.12 && random.nextFloat()<(d<.94?.91F:.42F)))foliage.add(p.offset(x,y,z));
+            if(d<=.61 || (d<=1.10 && random.nextFloat()<(d<.94?.84F:.28F)))foliage.add(p.offset(x,y,z));
         }
     }
     private static boolean soil(WorldGenLevel level,BlockPos p){return level.getBlockState(p).is(BlockTags.DIRT);}

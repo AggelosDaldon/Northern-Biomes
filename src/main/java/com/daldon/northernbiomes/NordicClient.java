@@ -24,9 +24,9 @@ public final class NordicClient {
         event.registerEntityRenderer(NorthernBiomes.CHEST_BOAT_ENTITY.get(), ctx -> new Renderer(ctx, true));
     }
     private static final class ReindeerRenderer extends MobRenderer<ReindeerEntity,ReindeerModel>{
-        private static final ResourceLocation BROWN=NorthernBiomes.id("textures/entity/reindeer/reindeer.png"),GRAY=NorthernBiomes.id("textures/entity/reindeer/reindeer_gray.png");
+        private static final ResourceLocation[] COATS=java.util.stream.Stream.of("reindeer","reindeer_gray","reindeer_chestnut","reindeer_dark","reindeer_white").map(n->NorthernBiomes.id("textures/entity/reindeer/"+n+".png")).toArray(ResourceLocation[]::new);
         ReindeerRenderer(EntityRendererProvider.Context ctx){super(ctx,new ReindeerModel(ctx.bakeLayer(ReindeerModel.LAYER)),.68F);}
-        @Override public ResourceLocation getTextureLocation(ReindeerEntity animal){return animal.getCoat()==1?GRAY:BROWN;}
+        @Override public ResourceLocation getTextureLocation(ReindeerEntity animal){return COATS[animal.getCoat()];}
     }
     private static final class Renderer extends BoatRenderer {
         private final ResourceLocation texture;

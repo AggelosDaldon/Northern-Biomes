@@ -3,6 +3,7 @@ package com.daldon.northernbiomes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoublePlantBlock;
+import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.feature.Feature;
@@ -23,7 +24,20 @@ public final class NordicUndergrowthFeature extends Feature<NoneFeatureConfigura
             BlockState at=level.getBlockState(p);
             if(!at.isAir()&&!at.is(Blocks.GRASS)&&!at.is(Blocks.FERN))continue;
             int roll=random.nextInt(100);
-            BlockState plant=shrubPatch&&roll<66?NorthernBiomes.SHRUB.get().defaultBlockState():roll<78?NorthernBiomes.GRASS.get().defaultBlockState():roll<92?Blocks.FERN.defaultBlockState():Blocks.TALL_GRASS.defaultBlockState();
+            if(shrubPatch && roll<45){
+                // Irregular one/two-block-high bushes made of real leaves; never decay without a trunk.
+                if(!level.getBlockState(p.below()).is(net.minecraft.tags.BlockTags.DIRT))continue;
+                BlockState leaf=NorthernBiomes.LEAVES.get().defaultBlockState().setValue(LeavesBlock.PERSISTENT,true);
+                level.setBlock(p,leaf,2);changed=true;
+                for(var dir:net.minecraft.core.Direction.Plane.HORIZONTAL){
+                    if(random.nextInt(3)!=0)continue;
+                    BlockPos q=p.relative(dir);
+                    if(level.ensureCanWrite(q)&&level.getBlockState(q.below()).is(net.minecraft.tags.BlockTags.DIRT)&&level.getBlockState(q).canBeReplaced()&&level.getFluidState(q).isEmpty())level.setBlock(q,leaf,2);
+                }
+                if(random.nextInt(5)==0&&level.ensureCanWrite(p.above())&&level.isEmptyBlock(p.above()))level.setBlock(p.above(),leaf,2);
+                continue;
+            }
+            BlockState plant=roll<78?NorthernBiomes.GRASS.get().defaultBlockState():roll<92?Blocks.FERN.defaultBlockState():Blocks.TALL_GRASS.defaultBlockState();
             if(!plant.canSurvive(level,p))continue;
             if(plant.is(Blocks.TALL_GRASS)){
                 if(!level.ensureCanWrite(p.above())||!level.isEmptyBlock(p.above()))continue;
