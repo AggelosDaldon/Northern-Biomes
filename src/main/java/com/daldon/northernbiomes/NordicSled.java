@@ -57,7 +57,7 @@ public final class NordicSled extends Entity {
         return entityData.get(DEER).map(sl::getEntity).filter(Mob.class::isInstance).map(Mob.class::cast).orElse(null);
     }
     private static boolean isDeer(Mob mob){
-        return mob instanceof ReindeerEntity||mob.getType()==AlpineSpawns.preferredType()&&mob.getType()!=NorthernBiomes.REINDEER.get();
+        return mob instanceof ReindeerEntity;
     }
     @Override public Packet<ClientGamePacketListener> getAddEntityPacket(){return NetworkHooks.getEntitySpawningPacket(this);}
     @Override public boolean isPickable(){return isAlive();}
@@ -146,7 +146,6 @@ public final class NordicSled extends Entity {
           .stream().min(java.util.Comparator.comparingDouble(this::distanceToSqr)).orElse(null);
         if(animal==null)return false;
         if(animal instanceof ReindeerEntity deer){deer.setOrderedToSit(false);deer.setInSittingPose(false);}
-        animal.getPersistentData().putBoolean("NorthernBiomesStay",false);
         animal.setLeashedTo(this,true);entityData.set(DEER,Optional.of(animal.getUUID()));missingDeerTicks=0;
         player.displayClientMessage(Component.translatable("message.northern_biomes.sled_hitched"),true);return true;
     }

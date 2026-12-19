@@ -50,10 +50,6 @@ public final class NorthernBiomes {
 
     public static final RegistryObject<Block> NORDIC_LOAM = block("nordic_loam", () -> new Block(props(Blocks.COARSE_DIRT)));
     public static final RegistryObject<Block> NEEDLE_SOIL = block("needle_soil", () -> new Block(props(Blocks.COARSE_DIRT)));
-    public static final DeferredRegister<com.mojang.serialization.Codec<? extends net.minecraftforge.common.world.BiomeModifier>> BIOME_MODIFIERS =
-        DeferredRegister.create(ForgeRegistries.Keys.BIOME_MODIFIER_SERIALIZERS, ID);
-    public static final RegistryObject<com.mojang.serialization.Codec<? extends net.minecraftforge.common.world.BiomeModifier>> ALPINE_SPAWNS =
-        BIOME_MODIFIERS.register("alpine_spawns", () -> com.mojang.serialization.Codec.unit(AlpineSpawns.INSTANCE));
     public static final RegistryObject<RotatedPillarBlock> STRIPPED_LOG = block("stripped_nordic_spruce_log", () -> new RotatedPillarBlock(props(Blocks.STRIPPED_SPRUCE_LOG)));
     public static final RegistryObject<RotatedPillarBlock> STRIPPED_WOOD = block("stripped_nordic_spruce_wood", () -> new RotatedPillarBlock(props(Blocks.STRIPPED_SPRUCE_WOOD)));
     private static class NordicLog extends RotatedPillarBlock {
@@ -94,9 +90,7 @@ public final class NorthernBiomes {
     public static final RegistryObject<Item> BOAT = ITEMS.register("nordic_spruce_boat", () -> new NordicBoat.Placer(false));
     public static final RegistryObject<Item> CHEST_BOAT = ITEMS.register("nordic_spruce_chest_boat", () -> new NordicBoat.Placer(true));
     public static final RegistryObject<EntityType<ReindeerEntity>> REINDEER = ENTITIES.register("reindeer", () -> EntityType.Builder.<ReindeerEntity>of(ReindeerEntity::new, MobCategory.CREATURE).sized(1.05F, 1.85F).clientTrackingRange(10).build(id("reindeer").toString()));
-    public static final RegistryObject<Item> REINDEER_EGG = ITEMS.register("reindeer_spawn_egg", () -> new net.minecraftforge.common.ForgeSpawnEggItem(REINDEER, 0x695447, 0xc3b794, new Item.Properties()) {
-        @Override public EntityType<?> getType(net.minecraft.nbt.CompoundTag tag){ return tag!=null && tag.contains("EntityTag",10) && tag.getCompound("EntityTag").contains("id",8) ? super.getType(tag) : AlpineSpawns.preferredType(); }
-    });
+    public static final RegistryObject<Item> REINDEER_EGG = ITEMS.register("reindeer_spawn_egg", () -> new net.minecraftforge.common.ForgeSpawnEggItem(REINDEER, 0x695447, 0xc3b794, new Item.Properties()));
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> REINDEER_AMBIENT = sound("reindeer_ambient");
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> REINDEER_HURT = sound("reindeer_hurt");
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> REINDEER_DEATH = sound("reindeer_death");
@@ -133,7 +127,7 @@ public final class NorthernBiomes {
 
     public NorthernBiomes() {
         IEventBus bus = FMLJavaModLoadingContext.get().getModEventBus();
-        BLOCKS.register(bus); BIOME_MODIFIERS.register(bus); ITEMS.register(bus); FEATURES.register(bus); ENTITIES.register(bus); SOUNDS.register(bus); TABS.register(bus);
+        BLOCKS.register(bus); ITEMS.register(bus); FEATURES.register(bus); ENTITIES.register(bus); SOUNDS.register(bus); TABS.register(bus);
         bus.addListener(this::setup);
         bus.addListener(this::attributes);
         bus.addListener(this::spawns);

@@ -1,8 +1,0 @@
-{
-  "required": false,
-  "minVersion": "0.8",
-  "package": "com.daldon.northernbiomes.mixin",
-  "compatibilityLevel": "JAVA_17",
-  "client": ["AlpineRendererMixin"],
-  "injectors": {"defaultRequire": 0}
-}

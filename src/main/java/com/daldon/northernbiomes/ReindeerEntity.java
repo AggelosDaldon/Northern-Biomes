@@ -43,6 +43,7 @@ public final class ReindeerEntity extends TamableAnimal {
     public ReindeerEntity(EntityType<? extends ReindeerEntity> type, Level level){super(type,level);}
     public static AttributeSupplier.Builder attributes(){return Animal.createMobAttributes().add(Attributes.MAX_HEALTH,24.0).add(Attributes.MOVEMENT_SPEED,.29).add(Attributes.FOLLOW_RANGE,24.0);}
     @Override protected void defineSynchedData(){super.defineSynchedData();entityData.define(COAT,0);entityData.define(ANTLERS,0);entityData.define(DOE,false);entityData.define(GRAZING,false);}
+    private static int chooseCoat(RandomSource r){int v=r.nextInt(100);return v<45?0:v<67?1:v<82?2:v<95?3:4;}
     public int getCoat(){return entityData.get(COAT);}
     private void setCoat(int v){entityData.set(COAT,Math.floorMod(v,COAT_COUNT));}
     public boolean isDoe(){return entityData.get(DOE);}
@@ -92,7 +93,7 @@ public final class ReindeerEntity extends TamableAnimal {
                 if(!level().isClientSide){usePlayerItem(player,hand,stack);heal(4F);}
                 return InteractionResult.sidedSuccess(level().isClientSide);
             }
-            if(stack.isEmpty()){
+            if(stack.isEmpty()&&!isLeashed()){
                 if(!level().isClientSide){
                     setOrderedToSit(!isOrderedToSit());
                     getNavigation().stop();
@@ -109,7 +110,7 @@ public final class ReindeerEntity extends TamableAnimal {
         return (floor.is(BlockTags.DIRT)||floor.is(net.minecraft.world.level.block.Blocks.SNOW_BLOCK)) && Animal.isBrightEnoughToSpawn(level,pos);
     }
     @Override public SpawnGroupData finalizeSpawn(ServerLevelAccessor level,DifficultyInstance difficulty,MobSpawnType reason,SpawnGroupData data,CompoundTag tag){
-        setCoat(getRandom().nextInt(COAT_COUNT));
+        setCoat(chooseCoat(getRandom()));
         setAntlers(getRandom().nextInt(ANTLER_COUNT));
         setDoe(getRandom().nextBoolean());
         return super.finalizeSpawn(level,difficulty,reason,data==null?new AgeableMob.AgeableMobGroupData(.14F):data,tag);
@@ -134,7 +135,7 @@ public final class ReindeerEntity extends TamableAnimal {
         private final ReindeerEntity mob;private ReindeerEntity companion;private int repath;
         HerdGoal(ReindeerEntity mob){this.mob=mob;setFlags(EnumSet.of(Flag.MOVE));}
         @Override public boolean canUse(){
-            if(mob.isTame()||mob.isBaby()||mob.getRandom().nextInt(45)!=0)return false;
+            if(mob.isLeashed()||mob.isTame()||mob.isBaby()||mob.getRandom().nextInt(45)!=0)return false;
             companion=null;double best=18*18;
             for(ReindeerEntity other:mob.level().getEntitiesOfClass(ReindeerEntity.class,mob.getBoundingBox().inflate(18,5,18),e->e!=mob&&!e.isTame()&&!e.isBaby()&&e.isAlive())){
                 double d=mob.distanceToSqr(other);
@@ -142,7 +143,7 @@ public final class ReindeerEntity extends TamableAnimal {
             }
             return companion!=null&&best>7*7;
         }
-        @Override public boolean canContinueToUse(){return !mob.isTame()&&companion!=null&&companion.isAlive()&&mob.distanceToSqr(companion)>5*5&&mob.distanceToSqr(companion)<22*22;}
+        @Override public boolean canContinueToUse(){return !mob.isLeashed()&&!mob.isTame()&&companion!=null&&companion.isAlive()&&mob.distanceToSqr(companion)>5*5&&mob.distanceToSqr(companion)<22*22;}
         @Override public void start(){repath=0;}
         @Override public void tick(){if(--repath<=0){repath=12;mob.getNavigation().moveTo(companion,1.02);}}
         @Override public void stop(){companion=null;mob.getNavigation().stop();}
@@ -151,9 +152,9 @@ public final class ReindeerEntity extends TamableAnimal {
     private static final class GrazeGoal extends Goal{
         private final ReindeerEntity mob;private int ticks;
         GrazeGoal(ReindeerEntity mob){this.mob=mob;setFlags(EnumSet.of(Flag.MOVE,Flag.LOOK));}
-        @Override public boolean canUse(){return !mob.isOrderedToSit() && !mob.isBaby() && !mob.isInWater() && mob.onGround() && mob.getRandom().nextInt(170)==0 && mob.level().getBlockState(mob.blockPosition().below()).is(BlockTags.DIRT);}
+        @Override public boolean canUse(){return !mob.isLeashed() && !mob.isOrderedToSit() && !mob.isBaby() && !mob.isInWater() && mob.onGround() && mob.getRandom().nextInt(170)==0 && mob.level().getBlockState(mob.blockPosition().below()).is(BlockTags.DIRT);}
         @Override public void start(){mob.getNavigation().stop();ticks=35+mob.getRandom().nextInt(30);mob.entityData.set(GRAZING,true);}
-        @Override public boolean canContinueToUse(){return ticks>0 && !mob.isOrderedToSit() && mob.onGround();}
+        @Override public boolean canContinueToUse(){return ticks>0 && !mob.isLeashed() && !mob.isOrderedToSit() && mob.onGround();}
         @Override public void tick(){ticks--;}
         @Override public void stop(){mob.entityData.set(GRAZING,false);}
     }
