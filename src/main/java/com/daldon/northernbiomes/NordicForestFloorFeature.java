@@ -14,12 +14,12 @@ public final class NordicForestFloorFeature extends Feature<NoneFeatureConfigura
     public NordicForestFloorFeature() { super(NoneFeatureConfiguration.CODEC); }
     @Override public boolean place(FeaturePlaceContext<NoneFeatureConfiguration> ctx) {
         var level = ctx.level(); var random = ctx.random(); var origin = ctx.origin();
-        int radius = 2 + random.nextInt(4); boolean changed = false;
-        BlockState ground = random.nextInt(4) == 0 ? NorthernBiomes.NORDIC_LOAM.get().defaultBlockState() : NorthernBiomes.NEEDLE_SOIL.get().defaultBlockState();
+        int radius = 1 + random.nextInt(2); boolean changed = false;
+        BlockState ground = random.nextInt(3) == 0 ? NorthernBiomes.NORDIC_LOAM.get().defaultBlockState() : NorthernBiomes.NEEDLE_SOIL.get().defaultBlockState();
         for (int x=-radius; x<=radius; x++) for (int z=-radius; z<=radius; z++) {
-            if (x*x + z*z > radius*radius + random.nextInt(4) || random.nextInt(5)==0) continue;
+            if (x*x + z*z > radius*radius + random.nextInt(4) || random.nextInt(4)==0) continue;
             BlockPos pos = level.getHeightmapPos(Heightmap.Types.WORLD_SURFACE_WG, origin.offset(x,0,z)).below();
-            if (level.ensureCanWrite(pos) && level.getBlockState(pos).is(BlockTags.DIRT)) { level.setBlock(pos, ground, 2); changed=true; }
+            if (level.ensureCanWrite(pos) && (level.getBiome(pos).is(NorthernBiomes.NORDIC_TAIGA)||level.getBiome(pos).is(NorthernBiomes.GRAND_NORDIC_TAIGA)) && level.getBlockState(pos).is(Blocks.GRASS_BLOCK)) { level.setBlock(pos, ground, 2); changed=true; }
         }
         return changed;
     }

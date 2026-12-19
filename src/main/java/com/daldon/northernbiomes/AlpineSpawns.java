@@ -15,13 +15,18 @@ public enum AlpineSpawns implements BiomeModifier {
     INSTANCE;
     public static final ResourceLocation ALPINE_REINDEER = new ResourceLocation("alpinewhispers", "reindeer");
     public static EntityType<?> preferredType(){
-        var type=ForgeRegistries.ENTITY_TYPES.getValue(ALPINE_REINDEER);
+        var type=ForgeRegistries.ENTITY_TYPES.containsKey(ALPINE_REINDEER)?ForgeRegistries.ENTITY_TYPES.getValue(ALPINE_REINDEER):null;
         return type!=null && type!=EntityType.PIG ? type : NorthernBiomes.REINDEER.get();
     }
     @Override public void modify(Holder<Biome> biome, Phase phase, ModifiableBiomeInfo.BiomeInfo.Builder builder){
         if(phase==Phase.REMOVE && preferredType()!=NorthernBiomes.REINDEER.get()
             && (biome.is(NorthernBiomes.NORDIC_TAIGA)||biome.is(NorthernBiomes.GRAND_NORDIC_TAIGA))){
-            builder.getMobSpawnSettings().getSpawner(MobCategory.CREATURE).removeIf(entry->entry.type==NorthernBiomes.REINDEER.get());
+            var entries=builder.getMobSpawnSettings().getSpawner(MobCategory.CREATURE);
+            if(phase==Phase.REMOVE){
+                entries.removeIf(entry->entry.type==NorthernBiomes.REINDEER.get());
+                if(entries.stream().noneMatch(entry->entry.type==preferredType()))
+                    builder.getMobSpawnSettings().addSpawn(MobCategory.CREATURE,new net.minecraft.world.level.biome.MobSpawnSettings.SpawnerData(preferredType(),28,3,5));
+            }
         }
     }
     @Override public Codec<? extends BiomeModifier> codec(){return NorthernBiomes.ALPINE_SPAWNS.get();}

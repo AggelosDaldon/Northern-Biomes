@@ -37,13 +37,13 @@ public final class AlpineCoats {
                     if(a==0||Math.max(r,Math.max(g,b))<38||r<g*.85||b>r*1.12||r-g>85&&g<50)continue;
                     float l=(r*.30F+g*.59F+b*.11F)/255F;
                     float chroma=(Math.max(r,Math.max(g,b))-Math.min(r,Math.min(g,b)))/255F;
-                    float mix=Math.min(1F,Math.max(0F,(chroma-.045F)*3.2F));
+                    float mix=Math.min(.55F,Math.max(0F,(chroma-.045F)*2F));
                     int[] dark,light;
                     switch(variant){
                         case 0 -> {dark=new int[]{58,32,23};light=new int[]{214,143,97};}
                         case 1 -> {dark=new int[]{51,47,44};light=new int[]{185,173,157};}
                         case 2 -> {dark=new int[]{27,24,23};light=new int[]{133,117,99};}
-                        case 3 -> {dark=new int[]{95,79,64};light=new int[]{249,241,222};mix=Math.max(mix,.75F);}
+                        case 3 -> {dark=new int[]{95,79,64};light=new int[]{249,241,222};mix=Math.max(mix,.62F);}
                         default -> {dark=new int[]{66,39,23};light=new int[]{232,191,126};}
                     }
                     float t=(float)Math.pow(l,variant==3?.54:.88);

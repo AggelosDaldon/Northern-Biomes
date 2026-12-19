@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:campfire_cooking",
+  "category": "food",
+  "ingredient": {
+    "item": "northern_biomes:nordic_carrot"
+  },
+  "result": "northern_biomes:roasted_nordic_carrot",
+  "experience": 0.35,
+  "cookingtime": 600
+}

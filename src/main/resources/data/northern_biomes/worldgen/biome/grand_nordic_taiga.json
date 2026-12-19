@@ -18,7 +18,7 @@
     "sky_color": 8893650,
     "water_color": 4357021,
     "water_fog_color": 1521733,
-    "grass_color": 6125930,
+    "grass_color": 7044976,
     "foliage_color": 6322767
   },
   "features": [
@@ -83,7 +83,8 @@
       "minecraft:red_mushroom_taiga",
       "minecraft:patch_sugar_cane",
       "minecraft:patch_berry_common",
-      "northern_biomes:nordic_undergrowth"
+      "northern_biomes:nordic_undergrowth",
+      "northern_biomes:nordic_wild_crops"
     ],
     [
       "minecraft:freeze_top_layer",

@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "northern_biomes:nordic_carrot"
+    }
+  ],
+  "result": {
+    "item": "northern_biomes:nordic_carrot_seeds",
+    "count": 2
+  }
+}

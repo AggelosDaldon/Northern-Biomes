@@ -46,9 +46,11 @@ public final class NordicClient {
             return model;
         });
     }
-    @SubscribeEvent public static void layers(EntityRenderersEvent.RegisterLayerDefinitions event){event.registerLayerDefinition(ReindeerModel.LAYER,ReindeerModel::createLayer);}
+    @SubscribeEvent public static void layers(EntityRenderersEvent.RegisterLayerDefinitions event){event.registerLayerDefinition(ReindeerModel.LAYER,ReindeerModel::createLayer);event.registerLayerDefinition(NordicSledRenderer.LAYER,NordicSledRenderer::layer);}
     @SubscribeEvent public static void renderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(NorthernBiomes.REINDEER.get(),ReindeerRenderer::new);
+        event.registerEntityRenderer(NorthernBiomes.SLED_ENTITY.get(),NordicSledRenderer::new);
+        event.registerEntityRenderer(NorthernBiomes.CART_ENTITY.get(),NordicSledRenderer::new);
         event.registerEntityRenderer(NorthernBiomes.BOAT_ENTITY.get(), ctx -> new Renderer(ctx, false));
         event.registerEntityRenderer(NorthernBiomes.CHEST_BOAT_ENTITY.get(), ctx -> new Renderer(ctx, true));
     }

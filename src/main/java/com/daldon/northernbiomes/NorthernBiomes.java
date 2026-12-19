@@ -94,7 +94,9 @@ public final class NorthernBiomes {
     public static final RegistryObject<Item> BOAT = ITEMS.register("nordic_spruce_boat", () -> new NordicBoat.Placer(false));
     public static final RegistryObject<Item> CHEST_BOAT = ITEMS.register("nordic_spruce_chest_boat", () -> new NordicBoat.Placer(true));
     public static final RegistryObject<EntityType<ReindeerEntity>> REINDEER = ENTITIES.register("reindeer", () -> EntityType.Builder.<ReindeerEntity>of(ReindeerEntity::new, MobCategory.CREATURE).sized(1.05F, 1.85F).clientTrackingRange(10).build(id("reindeer").toString()));
-    public static final RegistryObject<Item> REINDEER_EGG = ITEMS.register("reindeer_spawn_egg", () -> new net.minecraftforge.common.ForgeSpawnEggItem(REINDEER, 0x695447, 0xc3b794, new Item.Properties()));
+    public static final RegistryObject<Item> REINDEER_EGG = ITEMS.register("reindeer_spawn_egg", () -> new net.minecraftforge.common.ForgeSpawnEggItem(REINDEER, 0x695447, 0xc3b794, new Item.Properties()) {
+        @Override public EntityType<?> getType(net.minecraft.nbt.CompoundTag tag){ return tag!=null && tag.contains("EntityTag",10) && tag.getCompound("EntityTag").contains("id",8) ? super.getType(tag) : AlpineSpawns.preferredType(); }
+    });
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> REINDEER_AMBIENT = sound("reindeer_ambient");
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> REINDEER_HURT = sound("reindeer_hurt");
     public static final RegistryObject<net.minecraft.sounds.SoundEvent> REINDEER_DEATH = sound("reindeer_death");
@@ -104,6 +106,23 @@ public final class NorthernBiomes {
     public static final RegistryObject<Feature<?>> TREE = FEATURES.register("nordic_spruce_tree", () -> new NordicTreeFeature(true));
     public static final RegistryObject<Feature<?>> SMALL_TREE = FEATURES.register("nordic_spruce_small", () -> new NordicTreeFeature(false));
     public static final RegistryObject<Feature<?>> FOREST_FLOOR = FEATURES.register("nordic_forest_floor", NordicForestFloorFeature::new);
+    public static final RegistryObject<Block> SLED_LIGHT = BLOCKS.register("sled_light", () -> new SledLightBlock(BlockBehaviour.Properties.of().noCollission().noOcclusion().replaceable().noLootTable().lightLevel(state->13)));
+    public static final RegistryObject<NordicCrop> POTATO_CROP = BLOCKS.register("nordic_potatoes", () -> new NordicCrop(props(Blocks.POTATOES), () -> NorthernBiomes.POTATO_SEEDS.get()));
+    public static final RegistryObject<NordicCrop> CARROT_CROP = BLOCKS.register("nordic_carrots", () -> new NordicCrop(props(Blocks.CARROTS), () -> NorthernBiomes.CARROT_SEEDS.get()));
+    public static final RegistryObject<NordicCrop> ONION_CROP = BLOCKS.register("nordic_onions", () -> new NordicCrop(props(Blocks.CARROTS), () -> NorthernBiomes.ONION_SEEDS.get()));
+    public static final RegistryObject<Item> POTATO_SEEDS = ITEMS.register("nordic_potato_seeds", () -> new ItemNameBlockItem(POTATO_CROP.get(), new Item.Properties()));
+    public static final RegistryObject<Item> CARROT_SEEDS = ITEMS.register("nordic_carrot_seeds", () -> new ItemNameBlockItem(CARROT_CROP.get(), new Item.Properties()));
+    public static final RegistryObject<Item> ONION_SEEDS = ITEMS.register("nordic_onion_seeds", () -> new ItemNameBlockItem(ONION_CROP.get(), new Item.Properties()));
+    private static RegistryObject<Item> food(String name,int nutrition,float saturation){
+        return ITEMS.register(name,() -> new Item(new Item.Properties().food(new net.minecraft.world.food.FoodProperties.Builder().nutrition(nutrition).saturationMod(saturation).build())));
+    }
+    public static final RegistryObject<Item> POTATO = food("nordic_potato",3,.45F), CARROT = food("nordic_carrot",4,.65F), ONION = food("nordic_onion",3,.55F);
+    public static final RegistryObject<Item> BAKED_POTATO = food("baked_nordic_potato",7,.8F), ROASTED_CARROT=food("roasted_nordic_carrot",6,.8F), ROASTED_ONION=food("roasted_nordic_onion",6,.75F);
+    public static final RegistryObject<Feature<?>> WILD_CROPS=FEATURES.register("nordic_wild_crops", NordicCropPatchFeature::new);
+    public static final RegistryObject<EntityType<NordicSled>> SLED_ENTITY = ENTITIES.register("nordic_sled", () -> EntityType.Builder.<NordicSled>of(NordicSled::new,MobCategory.MISC).sized(1.85F,1.15F).clientTrackingRange(10).updateInterval(1).build(id("nordic_sled").toString()));
+    public static final RegistryObject<EntityType<NordicSled>> CART_ENTITY = ENTITIES.register("nordic_wheeled_sled", () -> EntityType.Builder.<NordicSled>of(NordicSled::new,MobCategory.MISC).sized(1.85F,1.15F).clientTrackingRange(10).updateInterval(1).build(id("nordic_wheeled_sled").toString()));
+    public static final RegistryObject<Item> SLED = ITEMS.register("nordic_sled", () -> new NordicSledItem(false));
+    public static final RegistryObject<Item> CART = ITEMS.register("nordic_wheeled_sled", () -> new NordicSledItem(true));
     private static ResourceKey<ConfiguredFeature<?, ?>> treeKey(String name) { return ResourceKey.create(Registries.CONFIGURED_FEATURE, id(name)); }
 
     static final RegistryObject<CreativeModeTab> TAB = TABS.register("northern_biomes", () -> CreativeModeTab.builder()
@@ -134,7 +153,7 @@ public final class NorthernBiomes {
             for (RegistryObject<? extends Block> b : BLOCKS.getEntries()) {
                 int encouragement = b == LEAVES ? 30 : b == LOG || b == WOOD || b == STRIPPED_LOG || b == STRIPPED_WOOD ? 5 : 5;
                 int flammability = b == LEAVES ? 60 : b == LOG || b == WOOD || b == STRIPPED_LOG || b == STRIPPED_WOOD ? 5 : 20;
-                if (b != SAPLING && b != GRASS && b != SHRUB && b != NORDIC_LOAM && b != NEEDLE_SOIL) ((FireBlock) Blocks.FIRE).setFlammable(b.get(), encouragement, flammability);
+                if (b != SAPLING && b != GRASS && b != SHRUB && b != NORDIC_LOAM && b != NEEDLE_SOIL && b != POTATO_CROP && b != CARROT_CROP && b != ONION_CROP && b != SLED_LIGHT) ((FireBlock) Blocks.FIRE).setFlammable(b.get(), encouragement, flammability);
             }
         });
     }
