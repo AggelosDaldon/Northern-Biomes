@@ -12,6 +12,7 @@ import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConf
 
 /** Organic patches of short evergreen shrubs, native grasses and occasional taller ferns. */
 public final class NordicUndergrowthFeature extends Feature<NoneFeatureConfiguration>{
+    private static boolean ground(BlockState state){return state.is(net.minecraft.tags.BlockTags.DIRT)||state.is(Blocks.SNOW_BLOCK);}
     public NordicUndergrowthFeature(){super(NoneFeatureConfiguration.CODEC);}
     @Override public boolean place(FeaturePlaceContext<NoneFeatureConfiguration> ctx){
         var level=ctx.level();var random=ctx.random();var origin=ctx.origin();
@@ -21,23 +22,25 @@ public final class NordicUndergrowthFeature extends Feature<NoneFeatureConfigura
             if(d>1.0||random.nextDouble()>(shrubPatch?.22:.48)*(1.12-d*.62))continue;
             BlockPos p=level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,origin.offset(x,0,z));
             if(!level.ensureCanWrite(p)||!level.getFluidState(p).isEmpty())continue;
+            boolean frost=NorthernBiomes.frosted(level.getBiome(p));
+            if(frost&&random.nextInt(3)!=0)continue;
             BlockState at=level.getBlockState(p);
             if(!at.isAir()&&!at.is(Blocks.GRASS)&&!at.is(Blocks.FERN))continue;
             int roll=random.nextInt(100);
             if(shrubPatch && roll<45){
                 // Irregular one/two-block-high bushes made of real leaves; never decay without a trunk.
-                if(!level.getBlockState(p.below()).is(net.minecraft.tags.BlockTags.DIRT))continue;
+                if(!ground(level.getBlockState(p.below())))continue;
                 BlockState leaf=NorthernBiomes.LEAVES.get().defaultBlockState().setValue(LeavesBlock.PERSISTENT,true);
                 level.setBlock(p,leaf,2);changed=true;
                 for(var dir:net.minecraft.core.Direction.Plane.HORIZONTAL){
                     if(random.nextInt(3)!=0)continue;
                     BlockPos q=p.relative(dir);
-                    if(level.ensureCanWrite(q)&&level.getBlockState(q.below()).is(net.minecraft.tags.BlockTags.DIRT)&&level.getBlockState(q).canBeReplaced()&&level.getFluidState(q).isEmpty())level.setBlock(q,leaf,2);
+                    if(level.ensureCanWrite(q)&&ground(level.getBlockState(q.below()))&&level.getBlockState(q).canBeReplaced()&&level.getFluidState(q).isEmpty())level.setBlock(q,leaf,2);
                 }
                 if(random.nextInt(5)==0&&level.ensureCanWrite(p.above())&&level.isEmptyBlock(p.above()))level.setBlock(p.above(),leaf,2);
                 continue;
             }
-            BlockState plant=roll<78?NorthernBiomes.GRASS.get().defaultBlockState():roll<92?Blocks.FERN.defaultBlockState():Blocks.TALL_GRASS.defaultBlockState();
+            BlockState plant=frost||roll<78?NorthernBiomes.GRASS.get().defaultBlockState():roll<92?Blocks.FERN.defaultBlockState():Blocks.TALL_GRASS.defaultBlockState();
             if(!plant.canSurvive(level,p))continue;
             if(plant.is(Blocks.TALL_GRASS)){
                 if(!level.ensureCanWrite(p.above())||!level.isEmptyBlock(p.above()))continue;

@@ -15,6 +15,8 @@ public final class NordicRegion extends Region {
             builder.replaceBiome(Biomes.TAIGA,NorthernBiomes.NORDIC_TAIGA);
             builder.replaceBiome(Biomes.OLD_GROWTH_PINE_TAIGA,NorthernBiomes.GRAND_NORDIC_TAIGA);
             builder.replaceBiome(Biomes.OLD_GROWTH_SPRUCE_TAIGA,NorthernBiomes.GRAND_NORDIC_TAIGA);
+            builder.replaceBiome(Biomes.SNOWY_TAIGA,NorthernBiomes.FROSTED_NORDIC_TAIGA);
+            builder.replaceBiome(Biomes.SNOWY_PLAINS,NorthernBiomes.GRAND_FROSTED_NORDIC_TAIGA);
         });
     }
 }

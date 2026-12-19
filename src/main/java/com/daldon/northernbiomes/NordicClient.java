@@ -4,7 +4,6 @@ import com.mojang.datafixers.util.Pair;
 import net.minecraft.client.model.ListModel;
 import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.entity.BoatRenderer;
-import net.minecraft.client.renderer.entity.MobRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.vehicle.Boat;
@@ -46,20 +45,9 @@ public final class NordicClient {
             return model;
         });
     }
-    @SubscribeEvent public static void layers(EntityRenderersEvent.RegisterLayerDefinitions event){event.registerLayerDefinition(ReindeerModel.LAYER,ReindeerModel::createLayer);event.registerLayerDefinition(NordicSledRenderer.LAYER,NordicSledRenderer::layer);}
     @SubscribeEvent public static void renderers(EntityRenderersEvent.RegisterRenderers event) {
-        event.registerEntityRenderer(NorthernBiomes.REINDEER.get(),ReindeerRenderer::new);
-        event.registerEntityRenderer(NorthernBiomes.SLED_ENTITY.get(),NordicSledRenderer::new);
-        event.registerEntityRenderer(NorthernBiomes.CART_ENTITY.get(),NordicSledRenderer::new);
         event.registerEntityRenderer(NorthernBiomes.BOAT_ENTITY.get(), ctx -> new Renderer(ctx, false));
         event.registerEntityRenderer(NorthernBiomes.CHEST_BOAT_ENTITY.get(), ctx -> new Renderer(ctx, true));
-    }
-    private static final class ReindeerRenderer extends MobRenderer<ReindeerEntity,ReindeerModel>{
-        private static final String[] NAMES={"reindeer","reindeer_gray","reindeer_chestnut","reindeer_dark","reindeer_white"};
-        private static final ResourceLocation[] COATS=java.util.Arrays.stream(NAMES).map(n->NorthernBiomes.id("textures/entity/reindeer/"+n+".png")).toArray(ResourceLocation[]::new);
-        private static final ResourceLocation[] FAWNS=java.util.Arrays.stream(NAMES).map(n->NorthernBiomes.id("textures/entity/reindeer/"+n+"_fawn.png")).toArray(ResourceLocation[]::new);
-        ReindeerRenderer(EntityRendererProvider.Context ctx){super(ctx,new ReindeerModel(ctx.bakeLayer(ReindeerModel.LAYER)),.68F);}
-        @Override public ResourceLocation getTextureLocation(ReindeerEntity animal){return (animal.isBaby()?FAWNS:COATS)[animal.getCoat()];}
     }
     private static final class Renderer extends BoatRenderer {
         private final ResourceLocation texture;

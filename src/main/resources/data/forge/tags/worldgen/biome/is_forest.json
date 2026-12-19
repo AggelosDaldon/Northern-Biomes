@@ -2,6 +2,8 @@
   "replace": false,
   "values": [
     "northern_biomes:nordic_taiga",
-    "northern_biomes:grand_nordic_taiga"
+    "northern_biomes:grand_nordic_taiga",
+    "northern_biomes:frosted_nordic_taiga",
+    "northern_biomes:grand_frosted_nordic_taiga"
   ]
 }

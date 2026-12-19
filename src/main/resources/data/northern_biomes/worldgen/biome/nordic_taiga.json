@@ -87,8 +87,7 @@
       "northern_biomes:nordic_wild_crops"
     ],
     [
-      "minecraft:freeze_top_layer",
-      "northern_biomes:nordic_reindeer_herd"
+      "minecraft:freeze_top_layer"
     ]
   ],
   "has_precipitation": true,
@@ -145,12 +144,6 @@
         "maxCount": 4,
         "minCount": 2,
         "weight": 8
-      },
-      {
-        "type": "northern_biomes:reindeer",
-        "minCount": 3,
-        "maxCount": 6,
-        "weight": 30
       }
     ],
     "misc": [],

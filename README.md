@@ -2,21 +2,23 @@
 
 A Forge 1.20.1 expansion of the northern wilderness by AggelosDaldon.
 
-## Features
-- Nordic Taiga: cool, open inland conifer forests with gentle terrain, grassy clearings, podzol and coarse dirt patches.
-- Nordic Spruce: original roughly 40–54-block giant trees with irregular branching, a tapered 2×2 base narrowing to 1×1 and a complete wood family. A single sapling grows a smaller tree; four saplings in a square grow a giant.
-- Original 16×16 deep brown timber and deep evergreen foliage textures.
-- Compatible with ordinary vanilla world generation through TerraBlender, not a replacement world preset. Existing chunks are not regenerated.
+## Features — 0.7.0
+- **Nordic Taiga**: open inland conifer forests, tall smaller spruce trees, darker Nordic Grass, native vegetables, loam and needle-soil clearings.
+- **Grand Nordic Taiga**: the same woodland atmosphere with original 38–52-block giant Nordic spruce trees.
+- **Frosted Nordic Taiga** and **Grand Frosted Nordic Taiga**: permanent snowy climates, snow-block forest floors, periodic natural snow drifts, frozen ponds, polar bears and snow foxes; matching smaller and giant spruce silhouettes.
+- A complete weathered-brown Nordic spruce wood family, with matching boats and signs. Single saplings grow smaller trees; four saplings in a square grow a giant.
+- Vanilla wildlife only; the custom reindeer and sled systems have been removed.
+- Changes only standard biome climate placement through TerraBlender, not terrain noise. Existing chunks are not regenerated.
 
 ## Install
 Install Forge for Minecraft 1.20.1, TerraBlender Forge 1.20.1 (3.0.1.10 or later compatible version), and this mod on both the client and the dedicated server. Java 17 is recommended.
 
-Create a new world, or explore newly generated chunks in an existing world. Use `/locate biome northern_biomes:nordic_taiga` to find it. For a tree test, use `/place feature northern_biomes:nordic_spruce_tree` on a clear dirt/grass area.
+Create a new world, or explore newly generated chunks in an existing world. Use `/locate biome northern_biomes:nordic_taiga` to find it, or use the IDs `grand_nordic_taiga`, `frosted_nordic_taiga` and `grand_frosted_nordic_taiga`. For a tree test, use `/place feature northern_biomes:nordic_spruce_tree` on a clear dirt/grass area.
 
-Nordic Taiga is cold but not permanently frozen (temperature 0.23); seasonal snow depends on any installed season/weather mods. Terrain is biased toward flatter vanilla noise parameters, not forcibly flattened.
+The two ordinary Nordic Taigas are cold but not permanently frozen (temperature 0.23); the Frosted biomes snow naturally in vanilla weather (temperatures -0.35 and -0.55). Terrain uses vanilla or the installed terrain generator, not forced flattening.
 
 ## Build
-`./gradlew build` (Java 17). Output: `build/libs/northern_biomes-0.4.0.jar`.
+`./gradlew build` (Java 17). Output: `build/libs/northern_biomes-0.7.0.jar`.
 
 ## v0.2.0 — Living Nordic Taiga
 - Redesigned original conifer generation: tall irregular mature trees with drooping, branched foliage and mixed silhouettes; one sapling grows a compact spruce; four saplings grow a giant.
@@ -58,3 +60,10 @@ Nordic Taiga is cold but not permanently frozen (temperature 0.23); seasonal sno
 - Nordic Grass taming/healing, sitting, following, grazing, breeding and both sleds remain supported. Deer grazing and herd movement stop while leashed.
 - If a previous world contains animals from a different installed mod, they remain that mod's entities. Back up the world before uninstalling any mod.
 - Requires Forge 1.20.1 and TerraBlender, not Alpine Whispers or Architectury.
+
+### 0.7.0 — Frosted forests
+- Northern Biomes is again a biome-focused mod. Removed the custom reindeer, spawn eggs, animal sounds, sleds, sled items, temporary lantern-light block and related recipes. The Nordic spruce wood family, boats and vegetables remain.
+- The four Nordic forests have vanilla wildlife only: cows, pigs, sheep, chickens, foxes, wolves and rabbits, alongside the usual hostile and ambient mobs.
+- **Frosted Nordic Taiga** and **Grand Frosted Nordic Taiga** use the same smaller or giant Nordic Spruce trees respectively, snow-block ground over the existing subsoil, occasional low snow drifts and irregular little frozen ponds. The biomes are cold enough for snow precipitation, with polar bears and snow foxes. Frosted ground animal spawn predicates are extended only inside these two biomes.
+- The new biomes substitute cold climate slots through TerraBlender, not terrain noise; the small ponds and snow floor are decoration features. Wild vegetables remain in the two temperate Nordic forests. Nordic Grass sprites are darker.
+- Important: back up existing worlds first. Old custom animals, sleds and their items/inventories are removed, not migrated. Existing generated chunks keep their terrain; explore new chunks for new biomes. Nordic spruce IDs and the existing Nordic biome IDs are unchanged.

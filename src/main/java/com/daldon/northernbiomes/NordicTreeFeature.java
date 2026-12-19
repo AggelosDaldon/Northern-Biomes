@@ -160,7 +160,7 @@ public final class NordicTreeFeature extends Feature<NoneFeatureConfiguration> {
             if(d<=.61 || (d<=1.10 && random.nextFloat()<(d<.94?.84F:.28F)))foliage.add(p.offset(x,y,z));
         }
     }
-    private static boolean soil(WorldGenLevel level,BlockPos p){return level.getBlockState(p).is(BlockTags.DIRT);}
+    private static boolean soil(WorldGenLevel level,BlockPos p){return level.getBlockState(p).is(BlockTags.DIRT) || level.getBlockState(p).is(net.minecraft.world.level.block.Blocks.SNOW_BLOCK);}
     private static boolean replaceable(WorldGenLevel level,BlockPos p){
         BlockState s=level.getBlockState(p);
         return s.getFluidState().isEmpty() && (s.isAir() || s.is(BlockTags.LEAVES) || s.is(NorthernBiomes.SAPLING.get()) || s.is(NorthernBiomes.SHRUB.get()) || s.is(NorthernBiomes.GRASS.get()) || s.canBeReplaced());
