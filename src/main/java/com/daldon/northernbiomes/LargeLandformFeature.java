@@ -19,6 +19,10 @@ import net.minecraft.core.QuartPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.chunk.ChunkGenerator;
+import net.minecraft.world.level.levelgen.structure.StructureStart;
+import net.minecraft.world.level.levelgen.GenerationStep;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.Biomes;
@@ -66,9 +70,12 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
         synchronized(CACHES){return CACHES.computeIfAbsent(s,key->new Cache());}
     }
     private static long key(int x,int z){return ((long)x<<32)^(z&0xffffffffL);}
-    private static Plan plan(FeaturePlaceContext<NoneFeatureConfiguration> ctx,int cellX,int cellZ,boolean lake){
-        if(lake)return lakePlan(ctx,cellX,cellZ,true);
-        RandomState state=state(ctx);Cache cache=cache(state);
+    private record Terrain(ChunkGenerator chunkGenerator, ServerLevel level, RandomState state){}
+    private static Terrain terrain(FeaturePlaceContext<NoneFeatureConfiguration> ctx){
+        return new Terrain(ctx.chunkGenerator(),ctx.level().getLevel(),state(ctx));
+    }
+    private static Plan plan(Terrain ctx,int cellX,int cellZ){
+        RandomState state=ctx.state();Cache cache=cache(state);
         trimCellCache(cache.mountain,cellX,cellZ,1024,12);
         return cache.mountain.computeIfAbsent(key(cellX,cellZ),k->Optional.ofNullable(findMountainPlan(ctx,state,cellX,cellZ))).orElse(null);
     }
@@ -86,9 +93,16 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
     // Decide overlap from lightweight center plans. Only build the expensive
     // watershed, trails, caves and glades for an active nearby massif.
     private static Plan activeMountain(FeaturePlaceContext<NoneFeatureConfiguration> ctx,int cx,int cz){
-        Plan p=plan(ctx,cx,cz,false);
+        Plan p=activeCenter(terrain(ctx),cx,cz);
         if(p==null)return null;
         Cache c=cache(state(ctx));
+        trimCellCache(c.detailedMountain,cx,cz,36,3);
+        return c.detailedMountain.computeIfAbsent(key(cx,cz),k->detailMountain(ctx,state(ctx),p));
+    }
+    private static Plan activeCenter(Terrain ctx,int cx,int cz){
+        Plan p=plan(ctx,cx,cz);
+        if(p==null)return null;
+        Cache c=cache(ctx.state());
         trimCellCache(c.active,cx,cz,1024,12);
         boolean active=c.active.computeIfAbsent(key(cx,cz),k->{
             long priority=columnHash(p.x(),p.z());
@@ -98,24 +112,60 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
                 int gx=Math.max(0,Math.abs(p.x()-(i*MOUNTAIN_CELL+MOUNTAIN_CELL/2))-MOUNTAIN_CELL/2);
                 int gz=Math.max(0,Math.abs(p.z()-(j*MOUNTAIN_CELL+MOUNTAIN_CELL/2))-MOUNTAIN_CELL/2);
                 if(Math.hypot(gx,gz)>=p.radius()*1.7)continue;
-                Plan q=plan(ctx,i,j,false);
+                Plan q=plan(ctx,i,j);
                 if(q==null||Math.hypot(p.x()-q.x(),p.z()-q.z())>=p.radius()*1.7)continue;
                 long other=columnHash(q.x(),q.z());
                 if(other>priority||other==priority&&key(i,j)>key(cx,cz))return false;
             }
             return true;
         });
-        if(!active)return null;
-        trimCellCache(c.detailedMountain,cx,cz,36,3);
-        return c.detailedMountain.computeIfAbsent(key(cx,cz),k->detailMountain(ctx,state(ctx),p));
+        return active?p:null;
+    }
+
+    /** Reject new surface sites before references and terrain adaptation.
+     * Same seed, height accessor, climate and overlap priority as the feature.
+     * No neighboring chunks, stream, cave or forest plans needed at this step.
+     */
+    public static boolean conflictsWithMassif(StructureStart start,ChunkGenerator generator,RandomState state,long seed){
+        if(start.getStructure().step()!=GenerationStep.Decoration.SURFACE_STRUCTURES)return false;
+        var server=net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+        if(server==null)return false;
+        ServerLevel level=server.overworld();
+        if(level==null||level.getChunkSource().randomState()!=state||level.getSeed()!=seed
+                ||level.getChunkSource().getGenerator()!=generator)return false;
+        Terrain ctx=new Terrain(generator,level,state);
+        BoundingBox b=start.getBoundingBox();
+        int buffer=64;
+        int minX=b.minX()-buffer,maxX=b.maxX()+buffer,minZ=b.minZ()-buffer,maxZ=b.maxZ()+buffer;
+        for(int i=Math.floorDiv(minX-MOUNTAIN_REACH,MOUNTAIN_CELL);i<=Math.floorDiv(maxX+MOUNTAIN_REACH,MOUNTAIN_CELL);i++)
+            for(int j=Math.floorDiv(minZ-MOUNTAIN_REACH,MOUNTAIN_CELL);j<=Math.floorDiv(maxZ+MOUNTAIN_REACH,MOUNTAIN_CELL);j++){
+                Plan raw=plan(ctx,i,j);
+                if(raw==null)continue;
+                int dx=Math.max(0,Math.max(minX-raw.x(),raw.x()-maxX));
+                int dz=Math.max(0,Math.max(minZ-raw.z(),raw.z()-maxZ));
+                if(Math.hypot(dx,dz)>MOUNTAIN_REACH||activeCenter(ctx,i,j)==null)continue;
+                for(int x=minX;x<=maxX;x+=8)for(int z=minZ;z<=maxZ;z+=8){
+                    if(mountainDistance(raw,x,z)<=raw.radius()+raw.apron()+8)return true;
+                }
+            }
+        return false;
     }
     private static Holder<Biome> sample(FeaturePlaceContext<NoneFeatureConfiguration> ctx,RandomState state,int x,int y,int z){
         return ctx.chunkGenerator().getBiomeSource().getNoiseBiome(QuartPos.fromBlock(x),QuartPos.fromBlock(y),QuartPos.fromBlock(z),state.sampler());
+    }
+    private static Holder<Biome> sample(Terrain ctx,RandomState state,int x,int y,int z){
+        return ctx.chunkGenerator().getBiomeSource().getNoiseBiome(QuartPos.fromBlock(x),QuartPos.fromBlock(y),QuartPos.fromBlock(z),state.sampler());
+    }
+    private static int height(Terrain ctx,RandomState state,int x,int z){
+        return cachedHeight(ctx,state,x,z,false);
     }
     private static int height(FeaturePlaceContext<NoneFeatureConfiguration> ctx,RandomState state,int x,int z){
         return cachedHeight(ctx,state,x,z,false);
     }
     private static int cachedHeight(FeaturePlaceContext<NoneFeatureConfiguration> ctx,RandomState state,int x,int z,boolean floor){
+        return cachedHeight(terrain(ctx),state,x,z,floor);
+    }
+    private static int cachedHeight(Terrain ctx,RandomState state,int x,int z,boolean floor){
         var map=floor?cache(state).floorProbes:cache(state).surfaceProbes;
         // Exact generator sampling, independent of which neighboring chunks
         // have already generated. Bound memory without discarding local probes.
@@ -147,7 +197,7 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
         return b.is(net.minecraft.tags.BiomeTags.IS_OCEAN)||b.is(net.minecraft.tags.BiomeTags.IS_DEEP_OCEAN);
     }
     private record MountainSite(int x,int z,int climate){}
-    private static Plan findMountainPlan(FeaturePlaceContext<NoneFeatureConfiguration> ctx,RandomState state,int cellX,int cellZ){
+    private static Plan findMountainPlan(Terrain ctx,RandomState state,int cellX,int cellZ){
         int originX=cellX*MOUNTAIN_CELL,originZ=cellZ*MOUNTAIN_CELL,sea=ctx.chunkGenerator().getSeaLevel();
         var random=new Random(ctx.level().getSeed()^key(cellX,cellZ)^0xa87ce8d1L);
         List<MountainSite> sites=new ArrayList<>();
@@ -267,7 +317,7 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
         List<Plan> nearbyMountains=new ArrayList<>();
         for(int i=Math.floorDiv(ox-MOUNTAIN_REACH-LAKE_REACH,MOUNTAIN_CELL);i<=Math.floorDiv(ox+CELL+MOUNTAIN_REACH+LAKE_REACH,MOUNTAIN_CELL);i++)
             for(int k=Math.floorDiv(oz-MOUNTAIN_REACH-LAKE_REACH,MOUNTAIN_CELL);k<=Math.floorDiv(oz+CELL+MOUNTAIN_REACH+LAKE_REACH,MOUNTAIN_CELL);k++){
-                Plan raw=plan(ctx,i,k,false);
+                Plan raw=plan(terrain(ctx),i,k);
                 if(raw==null||Math.hypot(Math.max(0,Math.abs(ox+CELL/2-raw.x())-CELL/2),Math.max(0,Math.abs(oz+CELL/2-raw.z())-CELL/2))>MOUNTAIN_REACH+LAKE_REACH)continue;
                 Plan m=activeMountain(ctx,i,k);if(m!=null)nearbyMountains.add(m);
             }
@@ -591,7 +641,7 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
         List<Plan> result=new ArrayList<>();
         for(int i=Math.floorDiv(x0-MOUNTAIN_REACH,MOUNTAIN_CELL);i<=Math.floorDiv(x0+15+MOUNTAIN_REACH,MOUNTAIN_CELL);i++)
             for(int k=Math.floorDiv(z0-MOUNTAIN_REACH,MOUNTAIN_CELL);k<=Math.floorDiv(z0+15+MOUNTAIN_REACH,MOUNTAIN_CELL);k++){
-                Plan raw=plan(ctx,i,k,false);
+                Plan raw=plan(terrain(ctx),i,k);
                 if(raw==null||Math.hypot(Math.max(0,Math.abs(x0+8-raw.x())-8),Math.max(0,Math.abs(z0+8-raw.z())-8))>MOUNTAIN_REACH)continue;
                 Plan p=activeMountain(ctx,i,k);if(p!=null)result.add(p);
             }

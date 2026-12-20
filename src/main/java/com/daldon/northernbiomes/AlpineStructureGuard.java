@@ -54,7 +54,7 @@ final class AlpineStructureGuard {
             }
         }
         for(StructureStart start:starts){
-            if(!start.isValid())continue;
+            if(!start.isValid()||start.getStructure().step()!=net.minecraft.world.level.levelgen.GenerationStep.Decoration.SURFACE_STRUCTURES)continue;
             BoundingBox b=start.getBoundingBox();
             // Ignore deep underground structures, retain villages, outposts,
             // ruins, etc. in their original context above the natural floor.

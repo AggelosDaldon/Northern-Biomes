@@ -3,6 +3,6 @@
   "minVersion": "0.8",
   "package": "com.daldon.northernbiomes.mixin",
   "compatibilityLevel": "JAVA_17",
-  "mixins": ["FeaturifyPoolMixin"],
+  "mixins": ["FeaturifyPoolMixin", "MountainStructureMixin"],
   "injectors": {"defaultRequire": 0}
 }
