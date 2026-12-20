@@ -22,9 +22,7 @@
     "foliage_color": 6454912
   },
   "features": [
-    [
-      "northern_biomes:glacial_lake"
-    ],
+    [],
     [
       "minecraft:lake_lava_underground"
     ],

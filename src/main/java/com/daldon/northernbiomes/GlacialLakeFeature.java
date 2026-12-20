@@ -45,7 +45,7 @@ public final class GlacialLakeFeature extends Feature<NoneFeatureConfiguration> 
         // adjoining lakes from cutting into one another. Glacial Lakes has more of them.
         BlockPos at=top(level,x0+8,z0+8);
         Holder<Biome> biome=level.getBiome(at.above());
-        if(!eligible(biome))return false;
+        if(!eligible(biome)||biome.is(NorthernBiomes.GLACIAL_LAKES)||LargeLandformFeature.nearLargeLake(ctx,x0+8,z0+8,22))return false;
         boolean frozen=NorthernBiomes.frosted(biome);
         boolean glacial=biome.is(NorthernBiomes.GLACIAL_LAKES);
         int spacing=glacial?2:3;
@@ -77,7 +77,7 @@ public final class GlacialLakeFeature extends Feature<NoneFeatureConfiguration> 
             BlockState ground=level.getBlockState(p);
             if(!level.ensureCanWrite(p)||(!natural(ground)&&!ground.is(Blocks.WATER))||!open(level.getBlockState(p.above())))return false;
             Holder<Biome> biome=level.getBiome(p.above());
-            if(biome.is(NorthernBiomes.DEEP_FROZEN_TAIGA))return false;
+            if(biome.is(NorthernBiomes.DEEP_FROZEN_TAIGA)||biome.is(NorthernBiomes.GLACIAL_LAKES)||biome.is(NorthernBiomes.NORDIC_MOUNTAINS))return false;
             if(eligible(biome)&&NorthernBiomes.frosted(biome)==frozen)matching++;
             if(ground.is(Blocks.WATER)){
                 wet++;

@@ -89,3 +89,10 @@ Broad temperature/humidity bands and greater northern region weighting group the
 Circular lakes with real water and a gently blended shore generate in mild and frosted Nordic land biomes (except Deep Frozen Taiga), more often in Glacial Lakes. Frozen lakes have an ice lid; unfrozen lakes have open water. Nordic Spruce trees grow around their perimeter. Lakes seek suitable ground and avoid structures, steep terrain, and existing water bodies.
 
 Optional larger TerraBlender regions: set `overworld_region_size = 5` (range 2–6) in `config/terrablender.toml` before creating a world. This is a global TerraBlender setting and the mod deliberately does not overwrite it. Biome size, adjacency and terrain slopes remain seed/generator dependent; back up existing worlds before updating.
+
+## 0.10.0 — Glacier Lake & Nordic Mountains
+
+- Glacier Lake retains its original registry ID for save compatibility. It no longer receives the small pond feature. A shared, seed-aligned terrain plan carves one broad circular lake (77 blocks in diameter, up to 8 blocks deep, actual water under ice) per suitable 224×224 area, rather than many ponds. The shore blends into the surrounding landscape and supports Nordic Spruce. Unfrozen and smaller frosted ponds elsewhere remain.
+- Snowy Plains is now explicitly preserved as a broad connector in cold dry/high-erosion climate slots. This encourages cold biomes to border Snowy Plains while retaining rivers, oceans, and the active generator. Exact adjacency is not guaranteed by climate placement.
+- Nordic Mountains uses cold highland climate slots and generates rounded snow-capped landforms with a gradual stepped interior grade (28–38 blocks of rise over 45 horizontal blocks, blended into existing terrain at the margins). Goats, wolves, rabbits and sheep inhabit the slopes.
+- Large landforms are deterministic across chunks; the base terrain generator remains in control outside selected landform footprints. Natural steep terrain or interrupted terrain/structure boundaries can still affect entrances. Generation is seed dependent and requires suitable climate and terrain. Existing generated chunks are not reshaped.

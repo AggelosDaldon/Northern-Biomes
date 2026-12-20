@@ -40,6 +40,7 @@ public final class NorthernBiomes {
     public static final ResourceKey<Biome> FROZEN_NORDIC_TUNDRA = ResourceKey.create(Registries.BIOME, id("frozen_nordic_tundra"));
     public static final ResourceKey<Biome> GLACIAL_LAKES = ResourceKey.create(Registries.BIOME, id("glacial_lakes"));
     public static final ResourceKey<Biome> DEEP_FROZEN_TAIGA = ResourceKey.create(Registries.BIOME, id("deep_frozen_taiga"));
+    public static final ResourceKey<Biome> NORDIC_MOUNTAINS = ResourceKey.create(Registries.BIOME, id("nordic_mountains"));
     public static boolean openLand(net.minecraft.core.Holder<Biome> biome) {
         return biome.is(NORDIC_MEADOW) || biome.is(NORDIC_TUNDRA) || biome.is(FROZEN_NORDIC_TUNDRA);
     }
@@ -48,7 +49,7 @@ public final class NorthernBiomes {
     }
     public static boolean frosted(net.minecraft.core.Holder<Biome> biome) {
         return biome.is(FROSTED_NORDIC_TAIGA) || biome.is(GRAND_FROSTED_NORDIC_TAIGA) || biome.is(FROZEN_NORDIC_TUNDRA)
-            || biome.is(GLACIAL_LAKES) || biome.is(DEEP_FROZEN_TAIGA);
+            || biome.is(GLACIAL_LAKES) || biome.is(DEEP_FROZEN_TAIGA) || biome.is(NORDIC_MOUNTAINS);
     }
     public static final DeferredRegister<Block> BLOCKS = DeferredRegister.create(ForgeRegistries.BLOCKS, ID);
     public static final DeferredRegister<Item> ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, ID);
@@ -126,6 +127,7 @@ public final class NorthernBiomes {
     public static final RegistryObject<Feature<?>> BARE_TREE = FEATURES.register("bare_nordic_spruce", BareNordicTreeFeature::new);
     public static final RegistryObject<Feature<?>> OPEN_LAND = FEATURES.register("nordic_open_land", NordicOpenLandFeature::new);
     public static final RegistryObject<Feature<?>> GLACIAL_LAKE = FEATURES.register("glacial_lake", GlacialLakeFeature::new);
+    public static final RegistryObject<Feature<?>> LARGE_LANDFORMS = FEATURES.register("large_landforms", LargeLandformFeature::new);
     public static final RegistryObject<Feature<?>> WILD_CROPS=FEATURES.register("nordic_wild_crops", NordicCropPatchFeature::new);
     private static ResourceKey<ConfiguredFeature<?, ?>> treeKey(String name) { return ResourceKey.create(Registries.CONFIGURED_FEATURE, id(name)); }
 
