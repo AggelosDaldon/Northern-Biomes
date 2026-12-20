@@ -1,8 +1,8 @@
 {
   "parent": "minecraft:block/door_bottom_left",
   "textures": {
-    "bottom": "northern_biomes:block/chestnut_door_bottom",
-    "top": "northern_biomes:block/chestnut_door_top"
+    "bottom": "minecraft:block/spruce_door_bottom",
+    "top": "minecraft:block/spruce_door_top"
   },
   "render_type": "minecraft:cutout"
 }

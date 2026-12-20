@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "northern_biomes:timber_saw"
+    },
+    {
+      "item": "northern_biomes:stripped_chestnut_log"
+    }
+  ],
+  "result": {
+    "item": "northern_biomes:stripped_round_chestnut_log"
+  }
+}

@@ -3,13 +3,13 @@ package com.daldon.northernbiomes;
 import com.mojang.serialization.Codec;
 import java.util.*;
 import net.minecraft.core.Holder;
-import net.minecraft.tags.BlockTags;
+
 import net.minecraft.world.entity.*;
 import net.minecraft.world.level.biome.*;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.common.world.*;
-import net.minecraftforge.event.entity.SpawnPlacementRegisterEvent;
+
 import net.minecraftforge.event.entity.living.MobSpawnEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.registries.*;
@@ -25,7 +25,7 @@ public record Wildlife() implements BiomeModifier {
         var modifiers=DeferredRegister.create(ForgeRegistries.Keys.BIOME_MODIFIER_SERIALIZERS,ID);
         modifiers.register("wildlife",()->CODEC);
         modifiers.register(bus);
-        bus.addListener(Wildlife::placements);
+        MinecraftForge.EVENT_BUS.addListener(net.minecraftforge.eventbus.api.EventPriority.LOWEST,Wildlife::snow);
         MinecraftForge.EVENT_BUS.addListener(Wildlife::preventHostiles);
     }
     private static String animal(EntityType<?> type){
@@ -35,19 +35,20 @@ public record Wildlife() implements BiomeModifier {
         if(FOREST.contains(path))return path;
         return FARMS.contains(path)&&(id.getNamespace().contains("livestock")||id.getNamespace().equals("meadow"))?path:"";
     }
-    private static void placements(SpawnPlacementRegisterEvent event){
-        for(EntityType<?> type:ForgeRegistries.ENTITY_TYPES){
-            if(!animal(type).isEmpty()&&SpawnPlacements.getPlacementType(type)!=SpawnPlacements.Type.NO_RESTRICTIONS)snow(event,(EntityType<? extends Mob>)type);
-        }
-    }
-    private static <T extends Mob> void snow(SpawnPlacementRegisterEvent event,EntityType<T> type){
-        event.register(type,(entity,level,reason,pos,rng)->{
-            if(reason!=MobSpawnType.NATURAL&&reason!=MobSpawnType.CHUNK_GENERATION)return false;
-            if(!level.getBiome(pos).unwrapKey().map(k->k.location().getNamespace().equals(ID)).orElse(false))return false;
-            var ground=level.getBlockState(pos.below());
-            return (ground.is(Blocks.SNOW_BLOCK)||ground.is(Blocks.SNOW)&&level.getBlockState(pos.below(2)).is(Blocks.SNOW_BLOCK))
-                &&level.getFluidState(pos).isEmpty()&&level.getRawBrightness(pos,0)>8;
-        },SpawnPlacementRegisterEvent.Operation.OR);
+    // SpawnPlacementRegisterEvent cannot see late registrations by other mods.
+    // Only supplement snow checks, respecting explicit decisions from spawn control mods.
+    private static final Set<EntityType<?>> snowAnimals=java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private static void snow(MobSpawnEvent.SpawnPlacementCheck e){
+        if(!snowAnimals.contains(e.getEntityType())||e.getResult()!=net.minecraftforge.eventbus.api.Event.Result.DEFAULT)return;
+        var reason=e.getSpawnType();
+        if(reason!=MobSpawnType.NATURAL&&reason!=MobSpawnType.CHUNK_GENERATION)return;
+        var level=e.getLevel();
+        var pos=e.getPos();
+        var ground=level.getBlockState(pos.below());
+        if(!(ground.is(Blocks.SNOW_BLOCK)||ground.is(Blocks.SNOW)&&level.getBlockState(pos.below(2)).is(Blocks.SNOW_BLOCK)))return;
+        if(!level.getBiome(pos).unwrapKey().map(k->k.location().getNamespace().equals(ID)).orElse(false))return;
+        if(level.getFluidState(pos).isEmpty()&&level.getRawBrightness(pos,0)>8&&level.isEmptyBlock(pos.above()))
+            e.setResult(net.minecraftforge.eventbus.api.Event.Result.ALLOW);
     }
     private static void preventHostiles(MobSpawnEvent.FinalizeSpawn e){
         var type=e.getEntity().getType();
@@ -68,6 +69,7 @@ public record Wildlife() implements BiomeModifier {
         for(var type:ForgeRegistries.ENTITY_TYPES){
             String name=animal(type);
             if(name.isEmpty()||HIGH.contains(name)&&!biome.is(NORDIC_MOUNTAINS))continue;
+            snowAnimals.add(type);
             if(creatures.stream().anyMatch(s->s.type==type))continue;
             boolean rare=LARGE.contains(name);
             spawns.addSpawn(MobCategory.CREATURE,new MobSpawnSettings.SpawnerData(type,rare?2:5,1,rare?1:3));

@@ -4,6 +4,9 @@
     "northern_biomes:nordic_spruce_log",
     "northern_biomes:nordic_spruce_wood",
     "northern_biomes:stripped_nordic_spruce_log",
-    "northern_biomes:stripped_nordic_spruce_wood"
+    "northern_biomes:stripped_nordic_spruce_wood",
+    "northern_biomes:round_nordic_spruce_log",
+    "northern_biomes:stripped_round_nordic_spruce_log",
+    "northern_biomes:nordic_spruce_fine_wood"
   ]
 }

@@ -1,7 +1,7 @@
 {
   "parent": "minecraft:block/cube_column",
   "textures": {
-    "end": "minecraft:block/oak_log_top",
-    "side": "minecraft:block/oak_log"
+    "end": "northern_biomes:block/chestnut_log_top",
+    "side": "northern_biomes:block/chestnut_log"
   }
 }

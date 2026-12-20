@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "axis=x": {
+      "model": "northern_biomes:block/round_chestnut_log",
+      "x": 90,
+      "y": 90
+    },
+    "axis=y": {
+      "model": "northern_biomes:block/round_chestnut_log"
+    },
+    "axis=z": {
+      "model": "northern_biomes:block/round_chestnut_log",
+      "x": 90
+    }
+  }
+}

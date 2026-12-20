@@ -1,0 +1,8 @@
+{
+  "textures": {
+    "side": "northern_biomes:block/chestnut_fine_wood",
+    "end": "northern_biomes:block/chestnut_fine_wood_top",
+    "particle": "northern_biomes:block/chestnut_fine_wood"
+  },
+  "parent": "minecraft:block/cube_column"
+}

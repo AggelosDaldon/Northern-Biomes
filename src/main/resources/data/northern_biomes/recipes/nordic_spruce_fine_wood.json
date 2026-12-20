@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "northern_biomes:timber_saw"
+    },
+    {
+      "item": "northern_biomes:round_nordic_spruce_log"
+    }
+  ],
+  "result": {
+    "item": "northern_biomes:nordic_spruce_fine_wood"
+  }
+}

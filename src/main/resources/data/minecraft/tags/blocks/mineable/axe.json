@@ -1,6 +1,8 @@
 {
   "replace": false,
   "values": [
+    "#northern_biomes:nordic_spruce_logs",
+    "#northern_biomes:chestnut_logs",
     "northern_biomes:nordic_spruce_log",
     "northern_biomes:nordic_spruce_wood",
     "northern_biomes:stripped_nordic_spruce_log",

@@ -161,3 +161,10 @@ Optional larger TerraBlender regions: set `overworld_region_size = 5` (range 2â€
 - Resolve mountain overlap before generating expensive watershed, trail, clearing and ice cave details. Cache exact base heights and retain nearby plans while evicting distant ones.
 - Reduce redundant lake and river terrain probes; use existing block states for local frozen-water depth. Optimize the solid stone and air paths in the massif builder.
 - No changes to the nominal 941-block mountain diameter, mountain shape profile, trail/cave algorithms, spruce or ore settings. Selection changes can move landforms or reduce the number of viable ones in a seed; test on a new world. Not a guarantee of modpack-specific tick performance.
+
+## 0.17.12 | Mountain trails and timber
+- Tapered pad boundaries, blended road shoulders, downhill grade cap, mixed snow and subtle tracked snow, alpine crop patches.
+- Timber Saw uses two iron ingots above a stick on the right. Craft it with a log for a round log, a stripped log for a stripped round log, or a round log for Fine Wood. The saw returns after crafting.
+- Nordic Spruce and Chestnut doors and hatches use spruce sprites from the active pack. Fine Wood uses recolored Cozy Timber grain. Round models use stepped corners and the native log textures. All timber works independently of BetterLogs and Cozy Timber.
+- Removed both families of signs, boats and chest boats. Back up before upgrading. No migration for retired registry entries.
+- Optional wildlife via the loaded entity registry. Mob caps, existing spawn controls and other mods still apply. Vanilla hostile spawns filtered in Nordic Mountains. Added fallback 6x8 Fusion sheets for Every Compat Rechiseled plank brick patterns.

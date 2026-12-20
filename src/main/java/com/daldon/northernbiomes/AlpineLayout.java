@@ -89,7 +89,10 @@ final class AlpineLayout {
                     int y=start+(downhill?-1:1)*rnd(rise*climb);
                     double delta=y-terrain.height(x,z);
                     if(delta < -22 || delta > 22)break;
-                    if(downhill && delta>3 && i>0)y=Math.max(nodes.get(nodes.size()-1).y()-1,rnd(terrain.height(x,z))+3);
+                    if(downhill && i>0){
+                        int prior=nodes.get(nodes.size()-1).y();
+                        y=Math.max(prior-1,Math.min(prior,Math.min(y,rnd(terrain.height(x,z))+3)));
+                    }
                     if(!nodes.isEmpty()){
                         Point prev=nodes.get(nodes.size()-1);
                         int gap=Math.max(Math.abs(prev.x()-x),Math.abs(prev.z()-z));

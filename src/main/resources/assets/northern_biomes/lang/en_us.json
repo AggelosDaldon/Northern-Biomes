@@ -67,5 +67,12 @@
   "block.northern_biomes.snow_slab": "Snow Slab",
   "block.northern_biomes.tracked_snow_stairs": "Tracked Snow Stairs",
   "block.northern_biomes.tracked_snow_slab": "Tracked Snow Slab",
-  "block.northern_biomes.hollow_nordic_spruce_log": "Hollow Nordic Spruce Log"
+  "block.northern_biomes.hollow_nordic_spruce_log": "Hollow Nordic Spruce Log",
+  "block.northern_biomes.round_chestnut_log": "Round Chestnut Log",
+  "block.northern_biomes.stripped_round_chestnut_log": "Stripped Round Chestnut Log",
+  "block.northern_biomes.chestnut_fine_wood": "Chestnut Fine Wood",
+  "block.northern_biomes.round_nordic_spruce_log": "Round Nordic Spruce Log",
+  "block.northern_biomes.stripped_round_nordic_spruce_log": "Stripped Round Nordic Spruce Log",
+  "block.northern_biomes.nordic_spruce_fine_wood": "Nordic Spruce Fine Wood",
+  "item.northern_biomes.timber_saw": "Timber Saw"
 }
