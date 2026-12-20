@@ -50,7 +50,11 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
         final ConcurrentHashMap<Long,Optional<Plan>> lake=new ConcurrentHashMap<>();
         final ConcurrentHashMap<Long,Optional<Plan>> warmLake=new ConcurrentHashMap<>();
         final ConcurrentHashMap<Long,Integer> deepHeight=new ConcurrentHashMap<>();
+        // Keep cheap center candidates distinct from full trail/cave/watershed plans.
         final ConcurrentHashMap<Long,Optional<Plan>> mountain=new ConcurrentHashMap<>();
+        final ConcurrentHashMap<Long,Plan> detailedMountain=new ConcurrentHashMap<>();
+        final ConcurrentHashMap<Long,Integer> surfaceProbes=new ConcurrentHashMap<>();
+        final ConcurrentHashMap<Long,Integer> floorProbes=new ConcurrentHashMap<>();
         final ConcurrentHashMap<Long,Boolean> active=new ConcurrentHashMap<>();
     }
     private static final Map<RandomState,Cache> CACHES=new WeakHashMap<>();
@@ -65,21 +69,27 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
     private static Plan plan(FeaturePlaceContext<NoneFeatureConfiguration> ctx,int cellX,int cellZ,boolean lake){
         if(lake)return lakePlan(ctx,cellX,cellZ,true);
         RandomState state=state(ctx);Cache cache=cache(state);
-        if(cache.mountain.size()>180)cache.mountain.clear();
+        trimCellCache(cache.mountain,cellX,cellZ,1024,12);
         return cache.mountain.computeIfAbsent(key(cellX,cellZ),k->Optional.ofNullable(findMountainPlan(ctx,state,cellX,cellZ))).orElse(null);
     }
     private static Plan lakePlan(FeaturePlaceContext<NoneFeatureConfiguration> ctx,int cx,int cz,boolean frozen){
         RandomState state=state(ctx);Cache cache=cache(state);
         var map=frozen?cache.lake:cache.warmLake;
-        if(map.size()>1024)map.clear();
+        trimCellCache(map,cx,cz,1024,12);
         return map.computeIfAbsent(key(cx,cz),k->Optional.ofNullable(findLakePlan(ctx,state,cx,cz,frozen))).orElse(null);
     }
-    // Give overlapping plans a stable priority before constructing their terraces.
-    // The test uses only raw plans, never recurses to other active-plan tests.
+    // Evict distant entries only, never dump all the expensive plans at once.
+    private static void trimCellCache(ConcurrentHashMap<Long,?> map,int x,int z,int limit,int keep){
+        if(map.size()<=limit)return;
+        map.keySet().removeIf(k->Math.abs((long)(int)(k>>32)-x)>keep||Math.abs((long)k.intValue()-z)>keep);
+    }
+    // Decide overlap from lightweight center plans. Only build the expensive
+    // watershed, trails, caves and glades for an active nearby massif.
     private static Plan activeMountain(FeaturePlaceContext<NoneFeatureConfiguration> ctx,int cx,int cz){
         Plan p=plan(ctx,cx,cz,false);
         if(p==null)return null;
         Cache c=cache(state(ctx));
+        trimCellCache(c.active,cx,cz,1024,12);
         boolean active=c.active.computeIfAbsent(key(cx,cz),k->{
             long priority=columnHash(p.x(),p.z());
             for(int i=cx-1;i<=cx+1;i++)for(int j=cz-1;j<=cz+1;j++){
@@ -91,13 +101,36 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
             }
             return true;
         });
-        return active?p:null;
+        if(!active)return null;
+        trimCellCache(c.detailedMountain,cx,cz,36,3);
+        return c.detailedMountain.computeIfAbsent(key(cx,cz),k->detailMountain(ctx,state(ctx),p));
     }
     private static Holder<Biome> sample(FeaturePlaceContext<NoneFeatureConfiguration> ctx,RandomState state,int x,int y,int z){
         return ctx.chunkGenerator().getBiomeSource().getNoiseBiome(QuartPos.fromBlock(x),QuartPos.fromBlock(y),QuartPos.fromBlock(z),state.sampler());
     }
     private static int height(FeaturePlaceContext<NoneFeatureConfiguration> ctx,RandomState state,int x,int z){
-        return ctx.chunkGenerator().getBaseHeight(x,z,Heightmap.Types.WORLD_SURFACE_WG,ctx.level(),state)-1;
+        return cachedHeight(ctx,state,x,z,false);
+    }
+    private static int cachedHeight(FeaturePlaceContext<NoneFeatureConfiguration> ctx,RandomState state,int x,int z,boolean floor){
+        var map=floor?cache(state).floorProbes:cache(state).surfaceProbes;
+        // Exact generator sampling, independent of which neighboring chunks
+        // have already generated. Bound memory without discarding local probes.
+        long id=key(x,z);Integer existing=map.get(id);
+        if(existing!=null)return existing;
+        if(map.size()>65536){
+            synchronized(map){
+                if(map.size()>65536){
+                    map.keySet().removeIf(k->Math.abs((long)(int)(k>>32)-x)>3072||Math.abs((long)k.intValue()-z)>3072);
+                    // In a dense area evict a bounded batch, not the whole cache.
+                    if(map.size()>60000){
+                        int n=8192;
+                        for(Long k:map.keySet()){map.remove(k);if(--n==0)break;}
+                    }
+                }
+            }
+        }
+        var type=floor?Heightmap.Types.OCEAN_FLOOR_WG:Heightmap.Types.WORLD_SURFACE_WG;
+        return map.computeIfAbsent(id,k->ctx.chunkGenerator().getBaseHeight(x,z,type,ctx.level(),state)-1);
     }
     private static boolean mountainBiome(Holder<Biome> b){return b.is(NorthernBiomes.NORDIC_MOUNTAINS);}
     private static boolean lakeBiome(Holder<Biome> b,boolean frozen){return b.is(frozen?NorthernBiomes.GLACIAL_LAKES:NorthernBiomes.NORDIC_LAKE);}
@@ -109,42 +142,69 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
     private static boolean ocean(Holder<Biome> b){
         return b.is(net.minecraft.tags.BiomeTags.IS_OCEAN)||b.is(net.minecraft.tags.BiomeTags.IS_DEEP_OCEAN);
     }
+    private record MountainSite(int x,int z,int climate){}
     private static Plan findMountainPlan(FeaturePlaceContext<NoneFeatureConfiguration> ctx,RandomState state,int cellX,int cellZ){
         int originX=cellX*MOUNTAIN_CELL,originZ=cellZ*MOUNTAIN_CELL,sea=ctx.chunkGenerator().getSeaLevel();
         var random=new Random(ctx.level().getSeed()^key(cellX,cellZ)^0xa87ce8d1L);
-        List<int[]> sites=new ArrayList<>();
-        for(int dx=24;dx<=MOUNTAIN_CELL-24;dx+=40)for(int dz=24;dz<=MOUNTAIN_CELL-24;dz+=40)sites.add(new int[]{originX+dx,originZ+dz});
-        Collections.shuffle(sites,random);
-        Plan best=null;int bestScore=Integer.MIN_VALUE;
-        for(var site:sites){
-            int x=site[0],z=site[1];
+        List<MountainSite> sites=new ArrayList<>();
+        // Climate checks do not build a vertical noise column. Rank candidates
+        // using cold inland coverage before probing any actual terrain height.
+        for(int dx=24;dx<=MOUNTAIN_CELL-24;dx+=40)for(int dz=24;dz<=MOUNTAIN_CELL-24;dz+=40){
+            int x=originX+dx,z=originZ+dz;
             if(!mountainBiome(sample(ctx,state,x,112,z))&&!mountainBiome(sample(ctx,state,x,84,z))
                     &&!mountainBiome(sample(ctx,state,x,144,z)))continue;
+            int score=0,land=0;
+            for(int[] d:RING){
+                double length=Math.hypot(d[0],d[1]);
+                int sx=x+(int)Math.round(d[0]*MOUNTAIN_RADIUS*.78/length),sz=z+(int)Math.round(d[1]*MOUNTAIN_RADIUS*.78/length);
+                var b=sample(ctx,state,sx,sea+32,sz);
+                if(!ocean(b))land++;
+                if(mountainBiome(b))score+=9;
+                else if(cold(b))score+=3;
+            }
+            if(land>=6)sites.add(new MountainSite(x,z,score+land*2));
+        }
+        Collections.shuffle(sites,random);
+        sites.sort(java.util.Comparator.comparingInt(MountainSite::climate).reversed());
+        // Tectonic's getBaseHeight constructs a very expensive NoiseChunk.
+        // Never exhaustively try hundreds of sites; prioritize geographically
+        // distinct candidates and accept the first truly suitable terrain.
+        List<MountainSite> tried=new ArrayList<>();
+        int centers=0,rimSets=0;
+        for(MountainSite site:sites){
+            if(centers>=10||rimSets>=3)break;
+            int x=site.x(),z=site.z();
+            boolean clustered=false;
+            for(MountainSite a:tried)if(Math.hypot(x-a.x(),z-a.z())<112){clustered=true;break;}
+            if(clustered)continue;
+            tried.add(site);centers++;
             int center=height(ctx,state,x,z);
             if(center<sea-2||!mountainBiome(sample(ctx,state,x,center,z)))continue;
             int radius=MOUNTAIN_RADIUS,apron=MOUNTAIN_APRON;
-            int min=center,max=center,matching=1,plains=0,eligible=1;
+            int min=center,max=center,eligible=1;
             List<Integer> rims=new ArrayList<>();
+            rimSets++;
             for(int[] d:RING){
                 double length=Math.hypot(d[0],d[1]);
                 int sx=x+(int)Math.round(d[0]*radius*.78/length),sz=z+(int)Math.round(d[1]*radius*.78/length);
                 int y=height(ctx,state,sx,sz);rims.add(y);min=Math.min(min,y);max=Math.max(max,y);
                 var b=sample(ctx,state,sx,y,sz);
-                if(mountainBiome(b))matching++;
-                if(b.is(Biomes.SNOWY_PLAINS))plains++;
                 if(!ocean(b))eligible++;
+                if(max-min>155||min<sea-9)break;
             }
-            if(eligible<6||max-min>155||min<sea-9)continue;
+            if(rims.size()!=8||eligible<6||max-min>155||min<sea-9)continue;
             Collections.sort(rims);
             int base=Math.max(sea+2,(rims.get(3)+rims.get(4))/2);
             int rise=Math.min(188,Math.max(158,center-base+82));
             rise=Math.min(rise,ctx.level().getMaxBuildHeight()-base-34);
             if(rise<100||base+rise+8>=ctx.level().getMaxBuildHeight())continue;
-            int score=matching*9+plains*3-(max-min);
-            if(score>bestScore){bestScore=score;best=new Plan(x,z,radius,apron,base,rise,false,false,null,Map.of(),AlpineLayout.Layout.EMPTY);}
-            if(score>54)break;
+            return new Plan(x,z,radius,apron,base,rise,false,false,null,Map.of(),AlpineLayout.Layout.EMPTY);
         }
-        if(best!=null){
+        return null;
+    }
+    private static Plan detailMountain(FeaturePlaceContext<NoneFeatureConfiguration> ctx,RandomState state,Plan best){
+        long started=System.nanoTime();
+        {
             Tarn tarn=chooseTarn(best);
             Plan withTarn=new Plan(best.x(),best.z(),best.radius(),best.apron(),best.y(),best.rise(),false,false,tarn,Map.of(),AlpineLayout.Layout.EMPTY);
             Plan watershed=new Plan(best.x(),best.z(),best.radius(),best.apron(),best.y(),best.rise(),false,false,tarn,chooseStream(ctx,state,withTarn),AlpineLayout.Layout.EMPTY);
@@ -160,7 +220,7 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
                 }
             });
             best=new Plan(watershed.x(),watershed.z(),watershed.radius(),watershed.apron(),watershed.y(),watershed.rise(),false,false,tarn,watershed.stream(),layout);
-            com.mojang.logging.LogUtils.getLogger().debug("Northern large mountain plan center {},{},{} diameter {}, branches {}, ice caves {}",best.x(),best.y(),best.z(),2*best.radius()+1,layout.branches(),layout.caveCount());
+            com.mojang.logging.LogUtils.getLogger().info("Northern large mountain plan center {},{},{} diameter {}, branches {}, ice caves {}, details {} ms",best.x(),best.y(),best.z(),2*best.radius()+1,layout.branches(),layout.caveCount(),(System.nanoTime()-started)/1_000_000);
         }
         return best;
     }
@@ -203,13 +263,16 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
         List<Plan> nearbyMountains=new ArrayList<>();
         for(int i=Math.floorDiv(ox-MOUNTAIN_REACH-LAKE_REACH,MOUNTAIN_CELL);i<=Math.floorDiv(ox+CELL+MOUNTAIN_REACH+LAKE_REACH,MOUNTAIN_CELL);i++)
             for(int k=Math.floorDiv(oz-MOUNTAIN_REACH-LAKE_REACH,MOUNTAIN_CELL);k<=Math.floorDiv(oz+CELL+MOUNTAIN_REACH+LAKE_REACH,MOUNTAIN_CELL);k++){
+                Plan raw=plan(ctx,i,k,false);
+                if(raw==null||Math.hypot(Math.max(0,Math.abs(ox+CELL/2-raw.x())-CELL/2),Math.max(0,Math.abs(oz+CELL/2-raw.z())-CELL/2))>MOUNTAIN_REACH+LAKE_REACH)continue;
                 Plan m=activeMountain(ctx,i,k);if(m!=null)nearbyMountains.add(m);
             }
         Plan best=null;int bestScore=Integer.MIN_VALUE;
         Map<Integer,Integer> checkedByRadius=new HashMap<>();
+        Map<Integer,Integer> basinChecks=new HashMap<>();
         for(LakeSite site:sites){
             int x=site.x(),z=site.z(),radius=site.radius(),apron=radius>=60?24:16;
-            if(checkedByRadius.getOrDefault(radius,0)>=(best==null?32:16))continue;
+            if(checkedByRadius.getOrDefault(radius,0)>=(best==null?5:1))continue;
             // Do not carve across an active mountain core or its watershed.
             // Unlike the old all-or-nothing exclusion, a compatible outer
             // foothill may contain a lake.
@@ -243,10 +306,12 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
             if(relief>Math.max(23,radius/2)||min<sea-4)continue;
             int score=site.climateScore()+match*5-relief*3;
             if(score<=bestScore)continue;
+            if(basinChecks.getOrDefault(radius,0)>=2)continue;
+            basinChecks.merge(radius,1,Integer::sum);
             int water=lakeLevel(ctx,state,x,z,radius,Math.min(min-1,center-1),frozen);
             if(water==Integer.MIN_VALUE)continue;
             bestScore=score;best=new Plan(x,z,radius,apron,water,0,true,frozen,null,Map.of(),AlpineLayout.Layout.EMPTY);
-            if(radius>=60&&relief<6&&match>=6)break;
+            if(radius>=60||relief<6&&match>=6)break;
         }
         if(best!=null)com.mojang.logging.LogUtils.getLogger().debug("Northern {} lake plan center {},{},{} diameter {}",frozen?"glacial":"nordic",best.x(),best.y(),best.z(),2*best.radius()+1);
         return best;
@@ -262,9 +327,10 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
     private static int lakeLevel(FeaturePlaceContext<NoneFeatureConfiguration> ctx,RandomState state,int x,int z,int r,int initial,boolean frozen){
         int sea=ctx.chunkGenerator().getSeaLevel(),lowest=initial+1,edge=(int)Math.ceil(r*1.35);
         boolean connectedWater=false;int incompatible=0,samples=0;
-        for(int dx=-edge;dx<=edge;dx+=8)for(int dz=-edge;dz<=edge;dz+=8){
+        int grid=r>=60?12:8;
+        for(int dx=-edge;dx<=edge;dx+=grid)for(int dz=-edge;dz<=edge;dz+=grid){
             int a=x+dx,b=z+dz;double d=basinDistance(x,z,r,a,b);
-            if(d>r+5||d<r-9&&Math.floorMod(dx,16)!=0&&Math.floorMod(dz,16)!=0)continue;
+            if(d>r+5||d<r-9&&Math.floorMod(dx+edge,grid*2)!=0&&Math.floorMod(dz+edge,grid*2)!=0)continue;
             int y=height(ctx,state,a,b);var biome=sample(ctx,state,a,y,b);
             // Existing inland rivers and pools can join the basin at the
             // native waterline; ocean and coast remain forbidden.
@@ -272,7 +338,7 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
             samples++;
             if(!compatibleLakeShore(biome,frozen))incompatible++;
             if(y<=sea+1){
-                int floor=ctx.chunkGenerator().getBaseHeight(a,b,Heightmap.Types.OCEAN_FLOOR_WG,ctx.level(),state)-1;
+                int floor=cachedHeight(ctx,state,a,b,true);
                 if(y>=sea-2&&floor<sea-1)connectedWater=true;
                 if(y<sea-4)return Integer.MIN_VALUE;
             }
@@ -521,8 +587,9 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
         List<Plan> result=new ArrayList<>();
         for(int i=Math.floorDiv(x0-MOUNTAIN_REACH,MOUNTAIN_CELL);i<=Math.floorDiv(x0+15+MOUNTAIN_REACH,MOUNTAIN_CELL);i++)
             for(int k=Math.floorDiv(z0-MOUNTAIN_REACH,MOUNTAIN_CELL);k<=Math.floorDiv(z0+15+MOUNTAIN_REACH,MOUNTAIN_CELL);k++){
-                Plan p=activeMountain(ctx,i,k);
-                if(p!=null&&Math.hypot(Math.max(0,Math.abs(x0+8-p.x())-8),Math.max(0,Math.abs(z0+8-p.z())-8))<=MOUNTAIN_REACH)result.add(p);
+                Plan raw=plan(ctx,i,k,false);
+                if(raw==null||Math.hypot(Math.max(0,Math.abs(x0+8-raw.x())-8),Math.max(0,Math.abs(z0+8-raw.z())-8))>MOUNTAIN_REACH)continue;
+                Plan p=activeMountain(ctx,i,k);if(p!=null)result.add(p);
             }
         return result;
     }
@@ -860,7 +927,13 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
         if(!wet&&!replaceableNatural(surface))return false;
         // Never dam a real river or a deep natural body of water.
         if(wet){
-            int bed=ctx.chunkGenerator().getBaseHeight(x,z,Heightmap.Types.OCEAN_FLOOR_WG,level,state)-1;
+            int bed=actual;
+            BlockPos.MutableBlockPos probe=new BlockPos.MutableBlockPos(x,actual,z);
+            while(bed>actual-12&&bed>level.getMinBuildHeight()){
+                var b=level.getBlockState(probe.set(x,bed,z));
+                if(!waterOrIce(b)&&!b.getFluidState().is(net.minecraft.tags.FluidTags.WATER))break;
+                bed--;
+            }
             if(actual-bed>10)return false;
             for(int[] d:RING)if(river(sample(ctx,state,x+d[0]*8,actual,z+d[1]*8)))return false;
         }
@@ -1025,7 +1098,8 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
         Tarn lake=p.tarn();
         double angle=Math.atan2(lake.z()-p.z(),lake.x()-p.x());
         int sea=ctx.chunkGenerator().getSeaLevel()-1;
-        Outlet best=null;double score=Double.POSITIVE_INFINITY;
+        record RiverSite(int x,int z,double score){}
+        List<RiverSite> rivers=new ArrayList<>();
         for(int ai=-9;ai<=9;ai++){
             double a=angle+ai*.13;
             for(int r=(int)(p.radius()*.86);r<=MOUNTAIN_REACH-24;r+=16){
@@ -1034,16 +1108,18 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
                 if(d<p.radius()+p.apron()-5||d>p.radius()+p.apron()+135)continue;
                 var b=sample(ctx,state,x,sea,z);
                 if(!b.is(Biomes.RIVER)&&!b.is(Biomes.FROZEN_RIVER))continue;
-                int surface=height(ctx,state,x,z);
-                if(surface<sea-1||surface>sea+2)continue;
-                int floor=ctx.chunkGenerator().getBaseHeight(x,z,Heightmap.Types.OCEAN_FLOOR_WG,ctx.level(),state)-1;
-                if(floor>=sea-1)continue;
-                double cost=Math.hypot(x-lake.x(),z-lake.z())+Math.abs(ai)*12;
-                if(cost<score){score=cost;best=new Outlet(x,z,sea,true);}
-                break;
+                rivers.add(new RiverSite(x,z,Math.hypot(x-lake.x(),z-lake.z())+Math.abs(ai)*12));
             }
         }
-        if(best!=null)return best;
+        rivers.sort(java.util.Comparator.comparingDouble(RiverSite::score));
+        int attempts=0;
+        for(RiverSite site:rivers){
+            if(attempts++>=8)break;
+            int x=site.x(),z=site.z(),surface=height(ctx,state,x,z);
+            if(surface<sea-1||surface>sea+2)continue;
+            if(cachedHeight(ctx,state,x,z,true)>=sea-1)continue;
+            return new Outlet(x,z,sea,true);
+        }
         // A non-river massif receives a broad meltwater pool at the foot.
         int x=lake.x(),z=lake.z();
         for(int r=10;r<MOUNTAIN_REACH-20;r+=4){
@@ -1057,14 +1133,14 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
     private static int channelTerrain(FeaturePlaceContext<NoneFeatureConfiguration> ctx,RandomState state,Plan p,int x,int z,Map<Long,Integer> memo){
         double d=mountainDistance(p,x,z);
         if(d<=p.radius())return (int)Math.round(mountainSurface(p,x,z,d));
-        // Base-height calls are relatively expensive. Interpolate on an eight
+        // Base-height calls are relatively expensive. Interpolate on a 24
         // block grid along the lower channel only.
-        int a=x&~7,b=z&~7;
+        int grid=24,a=Math.floorDiv(x,grid)*grid,b=Math.floorDiv(z,grid)*grid;
         int n00=memo.computeIfAbsent(key(a,b),k->height(ctx,state,a,b));
-        int n10=memo.computeIfAbsent(key(a+8,b),k->height(ctx,state,a+8,b));
-        int n01=memo.computeIfAbsent(key(a,b+8),k->height(ctx,state,a,b+8));
-        int n11=memo.computeIfAbsent(key(a+8,b+8),k->height(ctx,state,a+8,b+8));
-        double t=(x-a)/8.0,u=(z-b)/8.0;
+        int n10=memo.computeIfAbsent(key(a+grid,b),k->height(ctx,state,a+grid,b));
+        int n01=memo.computeIfAbsent(key(a,b+grid),k->height(ctx,state,a,b+grid));
+        int n11=memo.computeIfAbsent(key(a+grid,b+grid),k->height(ctx,state,a+grid,b+grid));
+        double t=(x-a)/(double)grid,u=(z-b)/(double)grid;
         int ground=(int)Math.round(mix(mix(n00,n10,t),mix(n01,n11,t),u));
         return blend(p.y(),ground,smooth(clamp((d-p.radius())/p.apron())));
     }
@@ -1177,6 +1253,9 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
     }
     private static void fillStone(WorldGenLevel level,int x,int y,int z,BlockState stone){
         BlockPos pos=new BlockPos(x,y,z);BlockState old=level.getBlockState(pos);
+        if(old==stone||old.is(Blocks.STONE)||old.is(Blocks.DEEPSLATE)||old.is(Blocks.ANDESITE)
+                ||old.is(Blocks.DIORITE)||old.is(Blocks.GRANITE)||old.is(Blocks.TUFF))return;
+        if(old.isAir()){level.setBlock(pos,stone,2);return;}
         // Preserve the pre-existing solid stone/ore geology; fill the hollow above
         // and any isolated plants, snow or water trapped inside the new massif.
         if(old.hasBlockEntity()||old.getDestroySpeed(level,pos)<0

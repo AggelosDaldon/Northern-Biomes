@@ -155,3 +155,9 @@ Optional larger TerraBlender regions: set `overworld_region_size = 5` (range 2â€
 - Plan one or two small, horizontal glacial caves per mountain where stable side-wall entrances are available. Ice-lined chambers contain a new tapered, stackable Ice Icicle block.
 - Large, connected iron and coal ore lenses, with additional smaller gold, diamond and emerald deposits, within the massif's rock. Preserve existing cave air and structure footprints.
 - New chunks only; back up worlds before testing. Mountain detail generation depends on the seed, actual terrain, and structure constraints.
+
+## 0.17.1 â€” World generation performance hotfix
+- Rank mountain centers by climate first, then bound native height scans (at most ten centers and three eight-point rim checks per planning cell); accept the first suitable high-priority candidate instead of exhaustively refining scores.
+- Resolve mountain overlap before generating expensive watershed, trail, clearing and ice cave details. Cache exact base heights and retain nearby plans while evicting distant ones.
+- Reduce redundant lake and river terrain probes; use existing block states for local frozen-water depth. Optimize the solid stone and air paths in the massif builder.
+- No changes to the nominal 941-block mountain diameter, mountain shape profile, trail/cave algorithms, spruce or ore settings. Selection changes can move landforms or reduce the number of viable ones in a seed; test on a new world. Not a guarantee of modpack-specific tick performance.
