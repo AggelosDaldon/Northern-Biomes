@@ -107,9 +107,9 @@
       },
       {
         "type": "minecraft:wolf",
-        "minCount": 1,
-        "maxCount": 3,
-        "weight": 4
+        "minCount": 2,
+        "maxCount": 4,
+        "weight": 18
       },
       {
         "type": "minecraft:sheep",
@@ -187,5 +187,5 @@
     "water_creature": []
   },
   "temperature": -0.4,
-  "creature_spawn_probability": 0.09
+  "creature_spawn_probability": 0.16
 }

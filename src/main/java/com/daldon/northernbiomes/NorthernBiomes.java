@@ -107,6 +107,8 @@ public final class NorthernBiomes {
     public static final RegistryObject<EntityType<NordicBoat.WithChest>> CHEST_BOAT_ENTITY = ENTITIES.register("nordic_spruce_chest_boat", () -> EntityType.Builder.<NordicBoat.WithChest>of(NordicBoat.WithChest::new, MobCategory.MISC).sized(1.375F, 0.5625F).clientTrackingRange(10).build(id("nordic_spruce_chest_boat").toString()));
     public static final RegistryObject<Item> BOAT = ITEMS.register("nordic_spruce_boat", () -> new NordicBoat.Placer(false));
     public static final RegistryObject<Item> CHEST_BOAT = ITEMS.register("nordic_spruce_chest_boat", () -> new NordicBoat.Placer(true));
+    public static final RegistryObject<Feature<?>> MEDIUM_TREE = FEATURES.register("nordic_spruce_medium", () -> new NordicTreeFeature(1));
+    public static final RegistryObject<Feature<?>> MOUNTAIN_FOREST = FEATURES.register("mountain_forest", MountainForestFeature::new);
     public static final RegistryObject<Feature<?>> CHESTNUT_TREE = FEATURES.register("chestnut_tree", ChestnutTreeFeature::new);
     public static final RegistryObject<Feature<?>> MIXED_SMALL = FEATURES.register("mixed_nordic_small", () -> new MixedNordicTreeFeature(false));
     public static final RegistryObject<Feature<?>> MIXED_GIANT = FEATURES.register("mixed_nordic_giant", () -> new MixedNordicTreeFeature(true));
@@ -167,6 +169,7 @@ public final class NorthernBiomes {
         event.register(type,
             (entity,level,reason,pos,random)->frosted(level.getBiome(pos))
                 && (level.getBlockState(pos.below()).is(Blocks.SNOW_BLOCK)
+                    || (type.equals(EntityType.WOLF) && level.getBiome(pos).is(NORDIC_MOUNTAINS) && (level.getBlockState(pos.below()).is(Blocks.STONE) || level.getBlockState(pos.below()).is(Blocks.GRAVEL) || level.getBlockState(pos.below()).is(net.minecraft.tags.BlockTags.DIRT)))
                     || (type.equals(EntityType.POLAR_BEAR) && (level.getBlockState(pos.below()).is(Blocks.ICE) || level.getBlockState(pos.below()).is(Blocks.PACKED_ICE) || level.getBlockState(pos.below()).is(Blocks.BLUE_ICE))))
                 && level.getFluidState(pos).isEmpty()
                 && level.getRawBrightness(pos,0)>8,

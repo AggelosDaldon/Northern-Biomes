@@ -31,7 +31,7 @@ public final class GlacialLakeFeature extends Feature<NoneFeatureConfiguration> 
         return biome.is(NorthernBiomes.NORDIC_MEADOW)||biome.is(NorthernBiomes.NORDIC_TUNDRA)
                 ||biome.is(NorthernBiomes.NORDIC_TAIGA)||biome.is(NorthernBiomes.GRAND_NORDIC_TAIGA)
                 ||biome.is(NorthernBiomes.FROSTED_NORDIC_TAIGA)||biome.is(NorthernBiomes.GRAND_FROSTED_NORDIC_TAIGA)
-                ||biome.is(NorthernBiomes.FROZEN_NORDIC_TUNDRA)||biome.is(NorthernBiomes.GLACIAL_LAKES);
+                ||biome.is(NorthernBiomes.GLACIAL_LAKES);
     }
     private static boolean natural(BlockState s){
         return s.is(BlockTags.DIRT)||s.is(BlockTags.BASE_STONE_OVERWORLD)||s.is(Blocks.SNOW_BLOCK)||s.is(Blocks.STONE)||s.is(Blocks.GRAVEL)
@@ -47,14 +47,24 @@ public final class GlacialLakeFeature extends Feature<NoneFeatureConfiguration> 
         Holder<Biome> biome=level.getBiome(at.above());
         if(!eligible(biome)||biome.is(NorthernBiomes.GLACIAL_LAKES)||LargeLandformFeature.nearLargeLake(ctx,x0+8,z0+8,22))return false;
         boolean frozen=NorthernBiomes.frosted(biome);
-        boolean tundra=biome.is(NorthernBiomes.FROZEN_NORDIC_TUNDRA);
-        int spacing=tundra?8:frozen?5:3;
+        if(frozen){
+            // Keep the open tundra visually uninterrupted, including small biome
+            // slivers and neighboring terrain close to its boundary.
+            var sampler=level.getLevel().getChunkSource().randomState().sampler();
+            var source=ctx.chunkGenerator().getBiomeSource();
+            for(int dx=-24;dx<=24;dx+=12)for(int dz=-24;dz<=24;dz+=12){
+                if(source.getNoiseBiome(net.minecraft.core.QuartPos.fromBlock(x0+8+dx),
+                    net.minecraft.core.QuartPos.fromBlock(at.getY()),net.minecraft.core.QuartPos.fromBlock(z0+8+dz),sampler)
+                    .is(NorthernBiomes.FROZEN_NORDIC_TUNDRA))return false;
+            }
+        }
+        int spacing=frozen?5:3;
         long seed=level.getSeed();
         int chunkX=x0>>4,chunkZ=z0>>4;
         boolean grid=Math.floorMod(chunkX+(int)(seed&255),spacing)==0
                 &&Math.floorMod(chunkZ+(int)((seed>>>8)&255),spacing)==0;
-        if(!grid&&(tundra||random.nextInt(frozen?40:12)!=0))return false;
-        int radius=tundra?7+random.nextInt(4):grid?11+random.nextInt(4):8;
+        if(!grid&&random.nextInt(frozen?40:12)!=0)return false;
+        int radius=grid?11+random.nextInt(4):8;
         for(int attempt=0;attempt<(grid?4:2);attempt++){
             int cx=x0+6+random.nextInt(5),cz=z0+6+random.nextInt(5);
             for(int r=radius;r>=6;r-=2){
@@ -77,7 +87,7 @@ public final class GlacialLakeFeature extends Feature<NoneFeatureConfiguration> 
             BlockState ground=level.getBlockState(p);
             if(!level.ensureCanWrite(p)||(!natural(ground)&&!ground.is(Blocks.WATER))||!open(level.getBlockState(p.above())))return false;
             Holder<Biome> biome=level.getBiome(p.above());
-            if(biome.is(NorthernBiomes.DEEP_FROZEN_TAIGA)||biome.is(NorthernBiomes.GLACIAL_LAKES)||biome.is(NorthernBiomes.NORDIC_MOUNTAINS))return false;
+            if(biome.is(NorthernBiomes.DEEP_FROZEN_TAIGA)||biome.is(NorthernBiomes.FROZEN_NORDIC_TUNDRA)||biome.is(NorthernBiomes.GLACIAL_LAKES)||biome.is(NorthernBiomes.NORDIC_MOUNTAINS))return false;
             if(eligible(biome)&&NorthernBiomes.frosted(biome)==frozen)matching++;
             if(ground.is(Blocks.WATER)){
                 wet++;
@@ -128,6 +138,12 @@ public final class GlacialLakeFeature extends Feature<NoneFeatureConfiguration> 
                     level.setBlock(new BlockPos(x,y,z),Blocks.DIRT.defaultBlockState(),2);
                 level.setBlock(new BlockPos(x,target,z),(frozen?Blocks.SNOW_BLOCK:Blocks.GRASS_BLOCK).defaultBlockState(),2);
             }
+        }
+        // Small frozen ponds should never be surrounded by an artificial ring
+        // of trees. Only the large Glacier Lake and milder lakes retain shore trees.
+        if(frozen){
+            com.mojang.logging.LogUtils.getLogger().debug("Northern lake generated at {},{},{} with radius {}, frozen {}",cx,water,cz,radius,true);
+            return true;
         }
         // A loose asymmetric ring of real Nordic Spruce, 7–10 attempts, not a perfect fence.
         var trees=new MixedNordicTreeFeature(false);

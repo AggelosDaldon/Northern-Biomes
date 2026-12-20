@@ -10,30 +10,33 @@ import net.minecraft.world.level.levelgen.feature.*;
 import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConfiguration;
 /** Broad-crowned, branching deciduous tree, not a reskinned conifer. */
 public final class ChestnutTreeFeature extends Feature<NoneFeatureConfiguration>{
-    public ChestnutTreeFeature(){super(NoneFeatureConfiguration.CODEC);}
+    private final boolean tall;
+    public ChestnutTreeFeature(){this(false);}
+    public ChestnutTreeFeature(boolean tall){super(NoneFeatureConfiguration.CODEC);this.tall=tall;}
     @Override public boolean place(FeaturePlaceContext<NoneFeatureConfiguration> ctx){
         var level=ctx.level();var random=ctx.random();var origin=ctx.origin();
         var soil=level.getBlockState(origin.below());
         if(!soil.is(BlockTags.DIRT)&&!soil.is(Blocks.SNOW_BLOCK))return false;
-        int height=10+random.nextInt(5);
+        int height=tall?8+random.nextInt(4):5+random.nextInt(3);
         if(origin.getY()+height+5>=level.getMaxBuildHeight())return false;
         Map<BlockPos,Direction.Axis> logs=new LinkedHashMap<>();
         Set<BlockPos> leaves=new LinkedHashSet<>();
         for(int k=0;k<height;k++)logs.put(origin.above(k),Direction.Axis.Y);
         double phase=random.nextDouble()*Math.PI*2;
-        for(int n=0;n<5;n++){
-            double angle=phase+n*Math.PI*2/5+(random.nextDouble()-.5)*.4;
-            int len=3+random.nextInt(3);
-            BlockPos start=origin.above(height-6+random.nextInt(3)),prev=start;
+        int branches=tall?5:4;
+        for(int n=0;n<branches;n++){
+            double angle=phase+n*Math.PI*2/branches+(random.nextDouble()-.5)*.4;
+            int len=tall?3+random.nextInt(2):2+random.nextInt(2);
+            BlockPos start=origin.above(Math.max(2,height-3+random.nextInt(2))),prev=start;
             for(int i=1;i<=len;i++){
                 double t=(double)i/len;
-                BlockPos end=start.offset((int)Math.round(Math.cos(angle)*i), (int)Math.round(t*t*4), (int)Math.round(Math.sin(angle)*i));
+                BlockPos end=start.offset((int)Math.round(Math.cos(angle)*i), (int)Math.round(t*t*(tall?3:2)), (int)Math.round(Math.sin(angle)*i));
                 connect(logs,prev,end);prev=end;
-                if(i>=len-2)lobe(leaves,end.above(1),2.4+random.nextDouble()*.8,1.8+random.nextDouble(),random);
+                if(i>=len-2)lobe(leaves,end.above(1),(tall?2.3:1.65)+random.nextDouble()*.6,(tall?1.7:1.25)+random.nextDouble()*.6,random);
             }
-            lobe(leaves,prev,2.4,2.0,random);
+            lobe(leaves,prev,tall?2.3:1.7,tall?1.8:1.3,random);
         }
-        lobe(leaves,origin.above(height),3.0,2.6,random);
+        lobe(leaves,origin.above(height-1),tall?2.7:2.0,tall?2.2:1.65,random);
         for(BlockPos b:logs.keySet())if(!replace(level,b))return false;
         leaves.removeAll(logs.keySet());leaves.removeIf(b->!replace(level,b)||NorthernBiomes.barren(level.getBiome(b)));
         Map<BlockPos,Integer> distance=new HashMap<>();ArrayDeque<BlockPos> q=new ArrayDeque<>();

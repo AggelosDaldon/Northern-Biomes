@@ -18,7 +18,7 @@ import java.util.concurrent.ConcurrentMap;
 
 /** Adds tint indices only to the mod's own baked models that reference Minecraft's built-in textures. */
 final class NordicTintModel extends BakedModelWrapper<BakedModel> {
-    static final int LEAF=0, PLANK=1, STRIPPED=2;
+    static final int LEAF=0, PLANK=1, STRIPPED=2,CHESTNUT_BARK=3,CHESTNUT_END=4,CHESTNUT_LEAF=5,CHESTNUT_STRIPPED=6;
     private static final ResourceLocation LEAVES=new ResourceLocation("minecraft","block/spruce_leaves");
     private static final ResourceLocation PLANKS=new ResourceLocation("minecraft","block/spruce_planks");
     private static final ResourceLocation STRIP_LOG=new ResourceLocation("minecraft","block/stripped_spruce_log");
@@ -26,11 +26,19 @@ final class NordicTintModel extends BakedModelWrapper<BakedModel> {
     private final ConcurrentMap<BakedQuad,BakedQuad> cache;
     NordicTintModel(BakedModel base,ConcurrentMap<BakedQuad,BakedQuad> cache){super(base);this.cache=cache;}
     static int color(int tint){
-        return switch(tint){case LEAF -> 0x4F805A;case PLANK -> 0xE2C3C9;case STRIPPED -> 0xDDC3BA;default -> 0xFFFFFF;};
+        return switch(tint){case LEAF -> 0x4F805A;case PLANK -> 0xE2C3C9;case STRIPPED -> 0xDDC3BA;case CHESTNUT_BARK -> 0xC8A999;case CHESTNUT_END -> 0xD6B38F;case CHESTNUT_LEAF -> 0x67864D;case CHESTNUT_STRIPPED -> 0xE2B991;default -> 0xFFFFFF;};
     }
     private static int tint(BakedQuad quad){
         var sprite=quad.getSprite().contents().name();
         if(sprite.equals(LEAVES))return LEAF;
+        if(sprite.getNamespace().equals("minecraft")){
+            switch(sprite.getPath()){
+                case "block/oak_log":return CHESTNUT_BARK;
+                case "block/oak_log_top":return CHESTNUT_END;
+                case "block/stripped_oak_log":case "block/stripped_oak_log_top":return CHESTNUT_STRIPPED;
+                case "block/oak_leaves":return CHESTNUT_LEAF;
+            }
+        }
         if(sprite.equals(PLANKS))return PLANK;
         if(sprite.equals(STRIP_LOG)||sprite.equals(STRIP_TOP))return STRIPPED;
         return -1;

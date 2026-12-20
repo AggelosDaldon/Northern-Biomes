@@ -104,3 +104,10 @@ Optional larger TerraBlender regions: set `overworld_region_size = 5` (range 2�
 - Nordic Mountains features asymmetric foothills, 217-block nominal mountain footprints, substantial elevation gain, two broad forest terraces, snow and rocky/icy higher slopes. Existing surrounding terrain is retained and blended.
 - Nordic Grass gains a frosted appearance on snow blocks. Chestnut has its own deciduous silhouette, saplings, logs, foliage, full building wood family, signs, boats and recipes. Natural Nordic tree placements occasionally select chestnut (~1 in 11 attempts); the Deep Frozen Taiga remains bare.
 - Worldgen changes affect new chunks only; terrain depends on the active generator and seed.
+
+## 0.12.0 — Alpine ranges
+
+- Nordic Mountains now uses much larger (~421-block nominal footprint), asymmetric warped terrain with three broad terraces, rocky shoulders, varied snow/ice/stone, and dense but patchy spruce stands. Wolves spawn in packs on suitable shelves and appear more frequently in the natural spawn table.
+- Frozen Nordic Tundra no longer generates the mod's small ringed ponds, including placements originating just outside the biome. Small frozen ponds elsewhere no longer receive planted tree rings; the large Glacier Lake keeps its forested shores.
+- Grand forests occasionally replace a giant spruce with an intermediate 25–32-block conifer; normal taigas have shorter, rarer chestnuts. Chestnut logs/leaves use recolored built-in textures at runtime, preserving the vanilla pixel-art style.
+- All existing registry IDs remain intact. Terrain changes require new chunks and depend on the world generator.

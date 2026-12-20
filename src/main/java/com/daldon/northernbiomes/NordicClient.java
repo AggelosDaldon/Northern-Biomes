@@ -29,18 +29,20 @@ public final class NordicClient {
         event.register((state,level,pos,index)->NordicTintModel.color(NordicTintModel.PLANK),plankBlocks());
         event.register((state,level,pos,index)->NordicTintModel.color(NordicTintModel.LEAF),NorthernBiomes.LEAVES.get(),NorthernBiomes.SHRUB.get());
         event.register((state,level,pos,index)->NordicTintModel.color(NordicTintModel.STRIPPED),NorthernBiomes.STRIPPED_LOG.get(),NorthernBiomes.STRIPPED_WOOD.get());
+        event.register((state,level,pos,index)->NordicTintModel.color(index),ChestnutWood.LOG.get(),ChestnutWood.WOOD.get(),ChestnutWood.STRIP_LOG.get(),ChestnutWood.STRIP_WOOD.get(),ChestnutWood.LEAVES.get());
     }
     @SubscribeEvent public static void tintItems(RegisterColorHandlersEvent.Item event){
         event.register((stack,index)->NordicTintModel.color(NordicTintModel.PLANK),plankBlocks());
         event.register((stack,index)->NordicTintModel.color(NordicTintModel.LEAF),NorthernBiomes.LEAVES.get(),NorthernBiomes.SHRUB.get());
         event.register((stack,index)->NordicTintModel.color(NordicTintModel.STRIPPED),NorthernBiomes.STRIPPED_LOG.get(),NorthernBiomes.STRIPPED_WOOD.get());
+        event.register((stack,index)->NordicTintModel.color(index),ChestnutWood.LOG.get(),ChestnutWood.WOOD.get(),ChestnutWood.STRIP_LOG.get(),ChestnutWood.STRIP_WOOD.get(),ChestnutWood.LEAVES.get());
     }
     @SubscribeEvent public static void tintModels(ModelEvent.ModifyBakingResult event){
         var cache=new java.util.concurrent.ConcurrentHashMap<net.minecraft.client.renderer.block.model.BakedQuad,net.minecraft.client.renderer.block.model.BakedQuad>();
         event.getModels().replaceAll((id,model)->{
             if(!id.getNamespace().equals(NorthernBiomes.ID))return model;
             String name=id.getPath();
-            if(name.startsWith("nordic_spruce_")||name.startsWith("stripped_nordic_spruce_")||name.equals("nordic_shrub"))
+            if(name.startsWith("nordic_spruce_")||name.startsWith("stripped_nordic_spruce_")||name.equals("nordic_shrub")||name.startsWith("chestnut_")||name.startsWith("stripped_chestnut_"))
                 return new NordicTintModel(model,cache);
             return model;
         });

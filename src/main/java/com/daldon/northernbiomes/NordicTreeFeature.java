@@ -15,15 +15,16 @@ import java.util.*;
 
 /** Original procedural conifers. Staggered boughs, drooping outer needles, and a narrow leader. */
 public final class NordicTreeFeature extends Feature<NoneFeatureConfiguration> {
-    private final boolean giant;
-    public NordicTreeFeature(boolean giant) { super(NoneFeatureConfiguration.CODEC); this.giant = giant; }
+    private final boolean giant,medium;
+    public NordicTreeFeature(boolean giant) { this(giant?2:0); }
+    public NordicTreeFeature(int size) { super(NoneFeatureConfiguration.CODEC); this.giant=size==2; this.medium=size==1; }
 
     @Override public boolean place(FeaturePlaceContext<NoneFeatureConfiguration> context) {
         WorldGenLevel level = context.level();
         RandomSource random = context.random();
         BlockPos origin = context.origin();
         int style = random.nextInt(3); // tall spire, open whorls, gently asymmetric
-        int height = giant ? (style == 0 ? 44 + random.nextInt(9) : 38 + random.nextInt(10)) : 12 + random.nextInt(7);
+        int height = giant ? (style == 0 ? 44 + random.nextInt(9) : 38 + random.nextInt(10)) : medium ? 25+random.nextInt(8) : 12 + random.nextInt(7);
         int width = giant ? 2 : 1;
         int center = width / 2;
         if (origin.getY() + height + 4 >= level.getMaxBuildHeight() || origin.getY() <= level.getMinBuildHeight() + 3) return false;
@@ -58,13 +59,13 @@ public final class NordicTreeFeature extends Feature<NoneFeatureConfiguration> {
         }
         // Branches are placed in offset whorls with gaps, not spherical foliage or
         // repeated perfect cones. Each bough has its own direction, droop and tips.
-        int first = giant ? 7+random.nextInt(4) : 3+random.nextInt(2);
-        double maxReach = giant ? (style==0 ? 4.5 : style==1 ? 5.6 : 5.0) : 2.3;
+        int first = giant ? 7+random.nextInt(4) : medium?5+random.nextInt(3):3+random.nextInt(2);
+        double maxReach = giant ? (style==0 ? 4.5 : style==1 ? 5.6 : 5.0) : medium?3.9:2.3;
         double phase = random.nextDouble()*Math.PI*2;
         for(int y=first, whorl=0; y<height-3; whorl++) {
             double fraction=(double)(height-y)/(height-first);
             double reach=.7+maxReach*Math.pow(fraction,0.88);
-            int arms=giant ? 3+random.nextInt(2) : 3;
+            int arms=giant||medium ? 3+random.nextInt(2) : 3;
             double spin = phase+whorl*1.17+random.nextDouble()*.65;
             for(int arm=0;arm<arms;arm++) {
                 double angle=spin+2*Math.PI*arm/arms+(random.nextDouble()-.5)*.49;
@@ -73,18 +74,18 @@ public final class NordicTreeFeature extends Feature<NoneFeatureConfiguration> {
                 int lift=(random.nextInt(3)==0 && giant) ? 1 : 0;
                 BlockPos start=core.above(y+lift);
                 // Low branches hang at their tips; upper boughs gently rise into the spire.
-                double droop=(giant?1.9:.65)*(0.55+random.nextDouble()*.65)*fraction;
+                double droop=(giant?1.9:medium?1.2:.65)*(0.55+random.nextDouble()*.65)*fraction;
                 if(style==1)droop*=.75;
-                branch(logs,foliage,start,angle,length,droop,giant,style,fraction,random);
+                branch(logs,foliage,start,angle,length,droop,giant||medium,style,fraction,random);
             }
             // Bridge only the core of nearby whorls, keeping visible outer gaps.
             lobe(foliage,core.above(y+1),0,1.25,1.15,.9,random);
-            y += giant ? (fraction>.35?5+random.nextInt(2):4+random.nextInt(2)) : 3+random.nextInt(2);
+            y += giant ? (fraction>.35?5+random.nextInt(2):4+random.nextInt(2)) : medium?4+random.nextInt(2):3+random.nextInt(2);
         }
         // Compact crown and tapered needle-covered pointed tip.
         for (int y=height-(giant?6:4); y<=height+1; y++) {
             double t = (double)(height+1-y)/(giant?7:5);
-            double r = .52 + (giant?1.55:1.0)*Math.max(0,t);
+            double r = .52 + (giant?1.55:medium?1.3:1.0)*Math.max(0,t);
             lobe(foliage,core.above(y),phase,r,r, .8,random);
         }
         foliage.add(core.above(height+1));
