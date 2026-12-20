@@ -17,6 +17,7 @@ final class AlpineLayout {
         double height(int x,int z);
         boolean shelf(int x,int z);
         boolean safeLand(int x,int z,int margin);
+        default double boundary(int x,int z){return 1;}
         default double offset(int x,int z){return 0;}
     }
     record Trail(double height,double weight,boolean open,boolean clearing){}
@@ -81,7 +82,7 @@ final class AlpineLayout {
                         if(Math.abs(error)<1.1||Math.abs(error)>32)break;
                         r+=error;
                     }
-                    if(Math.abs(Math.IEEEremainder(terrain.offset(x,z)-target,radius/2.05))>2||!terrain.safeLand(x,z,8)||trails.containsKey(key(x,z)))break;
+                    if(Math.abs(Math.IEEEremainder(terrain.offset(x,z)-target,radius/2.05))>2||!terrain.safeLand(x,z,20)||trails.containsKey(key(x,z)))break;
                     if(i==0){
                         if(!terrain.shelf(x,z))break;
                         start=rnd(terrain.height(x,z));
@@ -101,7 +102,7 @@ final class AlpineLayout {
                         for(int k=1;k<gap;k++)nodes.add(new Point(rnd(mix(prev.x(),x,k/(double)gap)),rnd(mix(prev.z(),z,k/(double)gap)),prev.y()));
                     }
                     nodes.add(new Point(x,z,y));
-                    if(i==length && terrain.safeLand(x,z,pad+18)
+                    if(i==length && terrain.safeLand(x,z,pad+24)
                             && terrain.height(x-rnd(u*(pad+4)),z-rnd(v*(pad+4)))>=y+3){
                         boolean separate=true;
                         // Avoid shearing pads at a safety boundary or across an earlier route.
@@ -216,6 +217,7 @@ final class AlpineLayout {
                 if(distance>=nearest.getOrDefault(k,Integer.MAX_VALUE))continue;
                 if(!nearest.containsKey(k)&&map.containsKey(k)&&map.get(k).weight()>=w)continue;
                 if(!terrain.safeLand(x,z,1))continue;
+                w*=terrain.boundary(x,z);
                 nearest.put(k,distance);
                 map.put(k,new Trail(p.y(),w,d<=width+1,false));
             }
@@ -235,7 +237,7 @@ final class AlpineLayout {
             double w=(1-smooth((d-r)/apron))*smooth((Math.abs(terrain.offset(x,z))-6)/14);
             Trail prior=map.get(key(x,z));
             // Taper at the actual iteration boundary, including the longer lobes.
-            w*=smooth((r+apron-Math.max(Math.abs(dx),Math.abs(dz)))/16.);
+            w*=terrain.boundary(x,z)*smooth((r+apron-Math.max(Math.abs(dx),Math.abs(dz)))/16.);
             if(w<.001)continue;
             if(prior!=null){
                 // Blend the pad underneath the road instead of switching heights.

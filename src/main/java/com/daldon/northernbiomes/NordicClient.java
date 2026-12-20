@@ -1,23 +1,13 @@
 package com.daldon.northernbiomes;
 
-import com.mojang.datafixers.util.Pair;
-import net.minecraft.client.model.ListModel;
-import net.minecraft.client.renderer.Sheets;
-import net.minecraft.client.renderer.entity.BoatRenderer;
-import net.minecraft.client.renderer.entity.EntityRendererProvider;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.entity.vehicle.Boat;
 import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.EntityRenderersEvent;
 import net.minecraftforge.client.event.ModelEvent;
 import net.minecraftforge.client.event.RegisterColorHandlersEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 
 @Mod.EventBusSubscriber(modid=NorthernBiomes.ID, bus=Mod.EventBusSubscriber.Bus.MOD, value=Dist.CLIENT)
 public final class NordicClient {
-    @SubscribeEvent public static void setup(FMLClientSetupEvent event) { event.enqueueWork(() -> {Sheets.addWoodType(NorthernBiomes.WOOD_TYPE);Sheets.addWoodType(ChestnutWood.TYPE);}); }
     private static net.minecraft.world.level.block.Block[] plankBlocks(){
         return new net.minecraft.world.level.block.Block[]{
             NorthernBiomes.PLANKS.get(),NorthernBiomes.STAIRS.get(),NorthernBiomes.SLAB.get(),

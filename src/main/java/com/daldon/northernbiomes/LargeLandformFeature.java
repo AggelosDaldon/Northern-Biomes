@@ -269,6 +269,12 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
                 @Override public double height(int x,int z){return mountainSurface(watershed,x,z,mountainDistance(watershed,x,z));}
                 @Override public double offset(int x,int z){return trailOffset(watershed,x,z,mountainDistance(watershed,x,z));}
                 @Override public boolean shelf(int x,int z){return onShelf(watershed,x,z,mountainDistance(watershed,x,z));}
+                @Override public double boundary(int x,int z){
+                    double d=mountainDistance(watershed,x,z);
+                    double margin=Math.min(d-watershed.radius()*.13,watershed.radius()*.94-d);
+                    if(watershed.tarn()!=null)margin=Math.min(margin,tarnDistance(watershed,x,z)-watershed.tarn().radius()-12);
+                    return smooth(clamp((margin-1)/19));
+                }
                 @Override public boolean safeLand(int x,int z,int margin){
                     double d=mountainDistance(watershed,x,z);
                     if(d<watershed.radius()*.13+margin||d>watershed.radius()*.94-margin||inTarn(watershed,x,z,margin+12))return false;
