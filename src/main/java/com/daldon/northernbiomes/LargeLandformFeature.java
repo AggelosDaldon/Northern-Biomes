@@ -135,7 +135,10 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
                 ||level.getChunkSource().getGenerator()!=generator)return false;
         Terrain ctx=new Terrain(generator,level,state);
         BoundingBox b=start.getBoundingBox();
-        int buffer=64;
+        boolean village=level.registryAccess().registryOrThrow(Registries.STRUCTURE)
+                .getTag(net.minecraft.tags.StructureTags.VILLAGE)
+                .map(tag->tag.stream().anyMatch(h->h.value()==start.getStructure())).orElse(false);
+        int buffer=village?256:64;
         int minX=b.minX()-buffer,maxX=b.maxX()+buffer,minZ=b.minZ()-buffer,maxZ=b.maxZ()+buffer;
         for(int i=Math.floorDiv(minX-MOUNTAIN_REACH,MOUNTAIN_CELL);i<=Math.floorDiv(maxX+MOUNTAIN_REACH,MOUNTAIN_CELL);i++)
             for(int j=Math.floorDiv(minZ-MOUNTAIN_REACH,MOUNTAIN_CELL);j<=Math.floorDiv(maxZ+MOUNTAIN_REACH,MOUNTAIN_CELL);j++){
@@ -264,6 +267,7 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
             Plan watershed=new Plan(best.x(),best.z(),best.radius(),best.apron(),best.y(),best.rise(),false,false,tarn,chooseStream(ctx,state,withTarn),AlpineLayout.Layout.EMPTY);
             AlpineLayout.Layout layout=AlpineLayout.plan(ctx.level().getSeed(),watershed.x(),watershed.z(),watershed.radius(),new AlpineLayout.Terrain(){
                 @Override public double height(int x,int z){return mountainSurface(watershed,x,z,mountainDistance(watershed,x,z));}
+                @Override public double offset(int x,int z){return trailOffset(watershed,x,z,mountainDistance(watershed,x,z));}
                 @Override public boolean shelf(int x,int z){return onShelf(watershed,x,z,mountainDistance(watershed,x,z));}
                 @Override public boolean safeLand(int x,int z,int margin){
                     double d=mountainDistance(watershed,x,z);
@@ -747,14 +751,24 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
         }
         return changed;
     }
+    // Distance along the radial profile, in blocks, from the spiral shelf center.
+    private static double trailOffset(Plan m,int x,int z,double d){
+        return (spiralPhase(m,x,z,d)-.46)*m.radius()/2.45
+                +4*noise(x,z,39,0x4583L)+1.4*noise(x,z,15,0x73L);
+    }
+    private static boolean mainTrail(Plan m,int x,int z,double d,int margin){
+        return d>m.radius()*.145 && d<m.radius()*.93
+                && Math.abs(trailOffset(m,x,z,d))<2.1+margin;
+    }
     private static boolean openAlpineSite(Plan m,int x,int z,int margin){
         if(m==null)return false;
+        if(margin>0&&(mainTrail(m,x,z,mountainDistance(m,x,z),margin)||m.layout().path(x,z)||m.layout().post(x,z)))return true;
         AlpineLayout.Trail a=m.layout().trail(x,z);
         if(a!=null&&a.open()||m.layout().cave(x,z)!=null)return true;
         if(margin>0)for(int[] d:RING){
             int xx=x+d[0]*margin,zz=z+d[1]*margin;
             AlpineLayout.Trail t=m.layout().trail(xx,zz);
-            if(t!=null&&t.open()||m.layout().cave(xx,zz)!=null)return true;
+            if(t!=null&&t.open()||m.layout().cave(xx,zz)!=null||m.layout().path(xx,zz)||m.layout().post(xx,zz))return true;
         }
         return false;
     }
@@ -814,7 +828,32 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
                 base=groundFrom(level,x,z,physicalTop).getY();
             }
             int ceiling=Math.min(level.getMaxBuildHeight()-1,physicalTop+1);
-            if(m!=null&&mountainDistance(m,x,z)<m.radius()*.40){
+            boolean path=false;
+            if(m!=null&&!onLake&&!inTarn(m,x,z,2)&&!m.stream().containsKey(key(x,z))&&m.layout().cave(x,z)==null){
+                double d=mountainDistance(m,x,z);
+                boolean post=m.layout().post(x,z);
+                if(post||m.layout().path(x,z)||mainTrail(m,x,z,d,0)){
+                    BlockPos cap=new BlockPos(x,base,z);
+                    BlockState surface=level.getBlockState(cap);
+                    BlockPos above=cap.above();
+                    var cover=level.getBlockState(above);
+                    if((surface.is(Blocks.SNOW_BLOCK)||surface.is(BlockTags.DIRT))
+                            && (cover.isAir()||cover.is(Blocks.SNOW)||cover.getBlock() instanceof net.minecraft.world.level.block.BushBlock)){
+                        if(!cover.isAir())level.setBlock(above,Blocks.AIR.defaultBlockState(),2);
+                        if(post&&level.isEmptyBlock(above.above())&&level.isEmptyBlock(above.above(2))){
+                            level.setBlock(above,Blocks.COBBLESTONE.defaultBlockState(),2);
+                            level.setBlock(above.above(),Blocks.SPRUCE_FENCE.defaultBlockState(),2);
+                            level.setBlock(above.above(2),Blocks.LANTERN.defaultBlockState(),2);
+                        }else{
+                            long h=columnHash(x,z)%16;
+                            var surfaceBlock=h<11?Blocks.DIRT_PATH:h<14?Blocks.GRAVEL:h==14?Blocks.COARSE_DIRT:Blocks.ANDESITE;
+                            level.setBlock(cap,surfaceBlock.defaultBlockState(),2);
+                        }
+                        path=true;changed=true;
+                    }
+                }
+            }
+            if(!path&&m!=null&&mountainDistance(m,x,z)<m.radius()*.40){
                 BlockPos cap=new BlockPos(x,base,z);BlockState top=level.getBlockState(cap);
                 if(top.is(Blocks.GRANITE)||top.is(Blocks.DIORITE)||top.is(Blocks.ANDESITE)||top.is(Blocks.TUFF)||top.is(Blocks.GRAVEL)||top.is(Blocks.STONE)){
                     double n=noise(x,z,26,0x183aL);

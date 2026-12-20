@@ -5,6 +5,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.Set;
+import java.util.HashSet;
 
 /** Deterministic, walkable subsidiary benches and small horizontal ice caves.
  * Only immutable x/z column plans are retained, so chunks never write across
@@ -15,13 +17,16 @@ final class AlpineLayout {
         double height(int x,int z);
         boolean shelf(int x,int z);
         boolean safeLand(int x,int z,int margin);
+        default double offset(int x,int z){return 0;}
     }
     record Trail(double height,double weight,boolean open,boolean clearing){}
     record Cave(int floor,int roof,boolean chamber,boolean edge){}
     record Point(int x,int z,int y){}
     record Route(List<Point> points,int cx,int cz,int y,int radius,double score){}
-    record Layout(Map<Long,Trail> trails,Map<Long,Cave> caves,int branches,int caveCount,List<Point> heads,List<Point> mouths){
-        static final Layout EMPTY=new Layout(Map.of(),Map.of(),0,0,List.of(),List.of());
+    record Layout(Map<Long,Trail> trails,Map<Long,Cave> caves,int branches,int caveCount,List<Point> heads,List<Point> mouths,Set<Long> paths,Set<Long> posts){
+        static final Layout EMPTY=new Layout(Map.of(),Map.of(),0,0,List.of(),List.of(),Set.of(),Set.of());
+        boolean path(int x,int z){return paths.contains(key(x,z));}
+        boolean post(int x,int z){return posts.contains(key(x,z));}
         Trail trail(int x,int z){return trails.get(key(x,z));}
         Cave cave(int x,int z){return caves.get(key(x,z));}
     }
@@ -113,8 +118,50 @@ final class AlpineLayout {
         Map<Long,Cave> caves=new HashMap<>();
         List<Point> mouths=new ArrayList<>();
         int count=chooseCaves(cx,cz,radius,random,terrain,trails,caves,mouths);
+        // Surface detail only. No extra random calls, cuts or fills.
+        Set<Long> paths=new HashSet<>(),posts=new HashSet<>();
+        for(Route route:accepted){
+            for(Point p:route.points()){
+                if(Math.hypot(p.x()-route.cx(),p.z()-route.cz())>route.radius()*.72)
+                    brush(paths,p.x(),p.z());
+            }
+            connect(terrain,route.points().get(0),paths,posts);
+        }
+        for(Point mouth:mouths)connect(terrain,mouth,paths,posts);
         return new Layout(java.util.Collections.unmodifiableMap(trails),java.util.Collections.unmodifiableMap(caves),accepted.size(),count,
-                accepted.stream().map(route->route.points().get(0)).toList(),List.copyOf(mouths));
+                accepted.stream().map(route->route.points().get(0)).toList(),List.copyOf(mouths),java.util.Collections.unmodifiableSet(paths),java.util.Collections.unmodifiableSet(posts));
+    }
+    private static void brush(Set<Long> paths,int x,int z){
+        for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)paths.add(key(x+i,z+j));
+    }
+    private static void connect(Terrain terrain,Point start,Set<Long> paths,Set<Long> posts){
+        int x=start.x(),z=start.z();
+        List<Point> link=new ArrayList<>();
+        for(int step=0;step<150;step++){
+            double best=Math.abs(terrain.offset(x,z));
+            if(best<1.6){
+                for(Point p:link)brush(paths,p.x(),p.z());
+                int px=x,pz=z;
+                if(link.size()>4){
+                    Point back=link.get(link.size()-4);
+                    px+=Integer.signum(z-back.z())*3;
+                    pz-=Integer.signum(x-back.x())*3;
+                }else px+=3;
+                posts.add(key(px,pz));
+                return;
+            }
+            int nx=x,nz=z;
+            for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
+                if(i==0&&j==0)continue;
+                double next=Math.abs(terrain.offset(x+i,z+j));
+                if(next<best && terrain.safeLand(x+i,z+j,1)){
+                    best=next;nx=x+i;nz=z+j;
+                }
+            }
+            if(nx==x&&nz==z)break;
+            link.add(new Point(x,z,0));x=nx;z=nz;
+        }
+        posts.add(key(start.x()+3,start.z()));
     }
     private static void put(Map<Long,Trail> map,int x,int z,Trail t){
         long k=key(x,z);Trail old=map.get(k);
