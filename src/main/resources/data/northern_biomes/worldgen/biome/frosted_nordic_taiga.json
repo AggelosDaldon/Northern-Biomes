@@ -147,19 +147,7 @@
         "weight": 6
       },
       {
-        "type": "minecraft:horse",
-        "minCount": 2,
-        "maxCount": 4,
-        "weight": 3
-      },
-      {
         "type": "minecraft:donkey",
-        "minCount": 2,
-        "maxCount": 3,
-        "weight": 2
-      },
-      {
-        "type": "minecraft:llama",
         "minCount": 2,
         "maxCount": 3,
         "weight": 2

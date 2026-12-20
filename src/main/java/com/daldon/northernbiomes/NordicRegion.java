@@ -29,13 +29,23 @@ public final class NordicRegion extends Region {
             if(p.continentalness().min()<inland&&p.continentalness().max()>inland){
                 var shore=new Climate.ParameterPoint(p.temperature(),p.humidity(),new Climate.Parameter(p.continentalness().min(),inland),p.erosion(),p.depth(),p.weirdness(),p.offset());
                 var interior=new Climate.ParameterPoint(p.temperature(),p.humidity(),new Climate.Parameter(inland+1,p.continentalness().max()),p.erosion(),p.depth(),p.weirdness(),p.offset());
-                var coastal=choose(shore,original);var inner=choose(interior,original);
-                addBiome(mapper,shore,coastal==null?original:coastal);
-                addBiome(mapper,interior,inner==null?original:inner);
-            }else{
-                var biome=choose(p,original);
-                addBiome(mapper,p,biome==null?original:biome);
-            }
+                addHumidityBands(mapper,shore,original);
+                addHumidityBands(mapper,interior,original);
+            }else addHumidityBands(mapper,p,original);
+        }
+    }
+    private void addHumidityBands(Consumer<Pair<Climate.ParameterPoint,ResourceKey<Biome>>> mapper,Climate.ParameterPoint p,ResourceKey<Biome> original){
+        // Vanilla's wettest interval (.30–1.00) formerly belonged entirely
+        // to Grand Taiga. Split it to give the normal taiga a broad continuous
+        // interval (.10–.55) and keep old-growth forests in the wettest band.
+        long grand=5500;
+        if(p.humidity().min()<grand&&p.humidity().max()>grand){
+            var ordinary=new Climate.ParameterPoint(p.temperature(),new Climate.Parameter(p.humidity().min(),grand),p.continentalness(),p.erosion(),p.depth(),p.weirdness(),p.offset());
+            var wet=new Climate.ParameterPoint(p.temperature(),new Climate.Parameter(grand+1,p.humidity().max()),p.continentalness(),p.erosion(),p.depth(),p.weirdness(),p.offset());
+            var b=choose(ordinary,original);addBiome(mapper,ordinary,b==null?original:b);
+            b=choose(wet,original);addBiome(mapper,wet,b==null?original:b);
+        }else{
+            var b=choose(p,original);addBiome(mapper,p,b==null?original:b);
         }
     }
     private ResourceKey<Biome> choose(Climate.ParameterPoint p,ResourceKey<Biome> original){
@@ -64,25 +74,30 @@ public final class NordicRegion extends Region {
                 ||original==Biomes.SNOWY_SLOPES||original==Biomes.GROVE||original==Biomes.WINDSWEPT_HILLS
                 ||original==Biomes.WINDSWEPT_GRAVELLY_HILLS||original==Biomes.WINDSWEPT_FOREST))
             return NorthernBiomes.NORDIC_MOUNTAINS;
+        // A lake is a lowland climate choice rather than an arbitrary
+        // sprinkling in all terrain types. The basin planner adapts its size.
+        boolean lakeLand=p.erosion().min()>=4500;
         if(chilly){
-            // Preserve a broad Snowy Plains matrix in the coldest dry/flat slots.
-            // Unlike replacing every snowy plains point, this leaves natural open connectors.
-            if(h<-.35 || (p.erosion().min()>=5500&&h<.3))return Biomes.SNOWY_PLAINS;
-            if(h>=.3)return NorthernBiomes.GRAND_FROSTED_NORDIC_TAIGA;
-            if(h>=.1)return flat&&arctic?NorthernBiomes.GLACIAL_LAKES:NorthernBiomes.FROSTED_NORDIC_TAIGA;
-            if(h>=-.1)return flat?NorthernBiomes.DEEP_FROZEN_TAIGA:NorthernBiomes.FROSTED_NORDIC_TAIGA;
-            if(h>=-.35&&flat&&arctic)return NorthernBiomes.GLACIAL_LAKES;
-            return NorthernBiomes.FROZEN_NORDIC_TUNDRA;
-        }
-        if(t<.2){
-            if(h>=.3)return NorthernBiomes.GRAND_NORDIC_TAIGA;
-            if(h>=.1)return NorthernBiomes.NORDIC_TAIGA;
-            if(h>=-.1)return flat?NorthernBiomes.NORDIC_MEADOW:NorthernBiomes.NORDIC_TUNDRA;
-            return h<-.35||!flat?NorthernBiomes.NORDIC_TUNDRA:NorthernBiomes.NORDIC_MEADOW;
+            if(h>=.55)return NorthernBiomes.GRAND_FROSTED_NORDIC_TAIGA;
+            if(h>=.10){
+                if(arctic&&lakeLand)return NorthernBiomes.GLACIAL_LAKES;
+                return NorthernBiomes.FROSTED_NORDIC_TAIGA;
+            }
+            if(h<-.35)return Biomes.SNOWY_PLAINS;
+            if(h>=-.10){
+                if(arctic&&flat)return NorthernBiomes.DEEP_FROZEN_TAIGA;
+                return flat?NorthernBiomes.FROSTED_NORDIC_MEADOW:NorthernBiomes.FROSTED_NORDIC_TAIGA;
+            }
+            if(flat&&p.erosion().min()>=5500)return Biomes.SNOWY_PLAINS;
+            return flat&&!arctic?NorthernBiomes.FROSTED_NORDIC_MEADOW:NorthernBiomes.FROZEN_NORDIC_TUNDRA;
         }
         if(t<.55){
-            if(h>=.3)return NorthernBiomes.GRAND_NORDIC_TAIGA;
-            if(h>=.1)return NorthernBiomes.NORDIC_TAIGA;
+            if(h>=.55)return NorthernBiomes.GRAND_NORDIC_TAIGA;
+            if(h>=.10){
+                if(lakeLand&&(arctic||t<.2))return NorthernBiomes.NORDIC_LAKE;
+                return NorthernBiomes.NORDIC_TAIGA;
+            }
+            if(t<.2)return h<-.35||!flat?NorthernBiomes.NORDIC_TUNDRA:NorthernBiomes.NORDIC_MEADOW;
             return NorthernBiomes.NORDIC_MEADOW;
         }
         return null;

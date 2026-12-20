@@ -17,21 +17,22 @@ public final class NordicOpenLandFeature extends Feature<NoneFeatureConfiguratio
         var level=ctx.level();var random=ctx.random();var origin=ctx.origin();
         var biome=level.getBiome(origin);
         if(!NorthernBiomes.openLand(biome))return false;
-        boolean meadow=biome.is(NorthernBiomes.NORDIC_MEADOW);
-        boolean frozen=biome.is(NorthernBiomes.FROZEN_NORDIC_TUNDRA);
+        boolean snowyMeadow=biome.is(NorthernBiomes.FROSTED_NORDIC_MEADOW);
+        boolean meadow=biome.is(NorthernBiomes.NORDIC_MEADOW)||snowyMeadow;
+        boolean frozen=biome.is(NorthernBiomes.FROZEN_NORDIC_TUNDRA)||snowyMeadow;
         boolean changed=false;
         int radius=meadow?5:3+random.nextInt(2);
         // Keep tundra mostly empty, with pockets of vegetation rather than continuous grass.
         for(int dx=-radius;dx<=radius;dx++)for(int dz=-radius;dz<=radius;dz++){
             double d=(dx*dx+dz*dz)/(double)(radius*radius);
-            if(d>1||random.nextDouble()>(meadow?.72:frozen?.13:.34)*(1-d*.4))continue;
+            if(d>1||random.nextDouble()>(snowyMeadow?.47:meadow?.72:frozen?.13:.34)*(1-d*.4))continue;
             BlockPos p=LargeLandformFeature.plantingSurface(level,origin.offset(dx,0,dz));
             if(!LargeLandformFeature.sameChunk(origin,p)||!level.ensureCanWrite(p)||!level.getBiome(p).is(biome.unwrapKey().orElseThrow())||!level.isEmptyBlock(p))continue;
             var ground=level.getBlockState(p.below());
             if(!(ground.is(BlockTags.DIRT)||ground.is(Blocks.SNOW_BLOCK)))continue;
             BlockState plant=NorthernBiomes.GRASS.get().stateFor(level,p);
             int roll=random.nextInt(100);
-            if(meadow&&roll<18){
+            if(meadow&&!snowyMeadow&&roll<18){
                 plant=(roll<6?Blocks.OXEYE_DAISY:roll<12?Blocks.CORNFLOWER:Blocks.AZURE_BLUET).defaultBlockState();
             }
             if(plant.canSurvive(level,p)){level.setBlock(p,plant,2);changed=true;}
@@ -55,7 +56,7 @@ public final class NordicOpenLandFeature extends Feature<NoneFeatureConfiguratio
             }
         }
         // Low boulders: much rarer in the meadow and never large stone pillars.
-        if(random.nextInt(frozen?6:meadow?180:60)==0){
+        if(random.nextInt(meadow?180:frozen?6:60)==0){
             BlockPos p=LargeLandformFeature.plantingSurface(level,origin);
             var ground=level.getBlockState(p.below());
             if(level.ensureCanWrite(p)&&NorthernBiomes.openLand(level.getBiome(p))&&level.isEmptyBlock(p)

@@ -73,5 +73,7 @@
   "item.northern_biomes.chestnut_chest_boat": "Chestnut Chest Boat",
   "entity.northern_biomes.chestnut_chest_boat": "Chestnut Chest Boat",
   "block.northern_biomes.frozen_nordic_spruce_leaves": "Frozen Nordic Spruce Leaves",
-  "block.northern_biomes.frozen_nordic_spruce_sapling": "Frozen Nordic Spruce Sapling"
+  "block.northern_biomes.frozen_nordic_spruce_sapling": "Frozen Nordic Spruce Sapling",
+  "biome.northern_biomes.nordic_lake": "Nordic Lake",
+  "biome.northern_biomes.frosted_nordic_meadow": "Frosted Nordic Meadow"
 }

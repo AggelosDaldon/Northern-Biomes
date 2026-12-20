@@ -133,3 +133,11 @@ Optional larger TerraBlender regions: set `overworld_region_size = 5` (range 2â€
 - Experimental continuous alpine channel: wider frozen watercourse, liquid cascades, originating near the summit, passing the tarn, and ending at a nearby suitable native river if found or a lower meltwater pool otherwise.
 - Six grass silhouettes with white frost textures, and an inland climate band to reduce Nordic forest/coastal adjacency (TerraBlender region boundaries and third-party generators can still differ).
 - Changes appear in newly generated chunks; test with a new world and back up existing saves.
+
+## 0.16.0 â€” northern lowlands (source changes; pending build and playtest)
+- Natural llama spawning is excluded from all Northern Biomes, and horses are exclusive to the original Nordic Meadow among the mod's biomes. Existing animals, player-created animals and vanilla biome spawn tables are untouched.
+- The ordinary Nordic Taiga has a broader humidity band, with the wettest band retained for Grand forests. Exact region size and placement are seed- and TerraBlender-dependent.
+- Glacier Lake and the new **Nordic Lake** share an inland terrain planner that searches a whole planning cell, including climate patches near its edges, with fallback basin sizes and improved compatibility with existing inland waterways. Nordic Lake has open water, sediment, submerged seagrass, salmon and scattered shore trees; Glacier Lake retains its ice surface. One planned lake of each type per eligible cell, with overlapping plans suppressed. Individual biome patches may still be too narrow, steep, or obstructed to contain a basin.
+- The new **Frosted Nordic Meadow** is a snowy open meadow with sparse trees and frost-covered Nordic Grass.
+- Deep Frozen Taiga uses regional, smoothly blended lowland heights, fewer icy patches and no generated snow drifts. Natural rivers and deep water remain.
+- Terrain and placement changes affect newly generated chunks. Back up existing worlds and test the new generation before release.

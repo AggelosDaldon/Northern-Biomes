@@ -35,6 +35,8 @@ public final class NorthernBiomes {
     public static final ResourceKey<Biome> GRAND_NORDIC_TAIGA = ResourceKey.create(Registries.BIOME, id("grand_nordic_taiga"));
     public static final ResourceKey<Biome> FROSTED_NORDIC_TAIGA = ResourceKey.create(Registries.BIOME, id("frosted_nordic_taiga"));
     public static final ResourceKey<Biome> GRAND_FROSTED_NORDIC_TAIGA = ResourceKey.create(Registries.BIOME, id("grand_frosted_nordic_taiga"));
+    public static final ResourceKey<Biome> NORDIC_LAKE = ResourceKey.create(Registries.BIOME, id("nordic_lake"));
+    public static final ResourceKey<Biome> FROSTED_NORDIC_MEADOW = ResourceKey.create(Registries.BIOME, id("frosted_nordic_meadow"));
     public static final ResourceKey<Biome> NORDIC_MEADOW = ResourceKey.create(Registries.BIOME, id("nordic_meadow"));
     public static final ResourceKey<Biome> NORDIC_TUNDRA = ResourceKey.create(Registries.BIOME, id("nordic_tundra"));
     public static final ResourceKey<Biome> FROZEN_NORDIC_TUNDRA = ResourceKey.create(Registries.BIOME, id("frozen_nordic_tundra"));
@@ -42,14 +44,14 @@ public final class NorthernBiomes {
     public static final ResourceKey<Biome> DEEP_FROZEN_TAIGA = ResourceKey.create(Registries.BIOME, id("deep_frozen_taiga"));
     public static final ResourceKey<Biome> NORDIC_MOUNTAINS = ResourceKey.create(Registries.BIOME, id("nordic_mountains"));
     public static boolean openLand(net.minecraft.core.Holder<Biome> biome) {
-        return biome.is(NORDIC_MEADOW) || biome.is(NORDIC_TUNDRA) || biome.is(FROZEN_NORDIC_TUNDRA);
+        return biome.is(NORDIC_MEADOW) || biome.is(FROSTED_NORDIC_MEADOW) || biome.is(NORDIC_TUNDRA) || biome.is(FROZEN_NORDIC_TUNDRA);
     }
     public static boolean barren(net.minecraft.core.Holder<Biome> biome) {
         return biome.is(DEEP_FROZEN_TAIGA);
     }
     public static boolean frosted(net.minecraft.core.Holder<Biome> biome) {
         return biome.is(FROSTED_NORDIC_TAIGA) || biome.is(GRAND_FROSTED_NORDIC_TAIGA) || biome.is(FROZEN_NORDIC_TUNDRA)
-            || biome.is(GLACIAL_LAKES) || biome.is(DEEP_FROZEN_TAIGA) || biome.is(NORDIC_MOUNTAINS);
+            || biome.is(GLACIAL_LAKES) || biome.is(FROSTED_NORDIC_MEADOW) || biome.is(DEEP_FROZEN_TAIGA) || biome.is(NORDIC_MOUNTAINS);
     }
     public static final DeferredRegister<Block> BLOCKS = DeferredRegister.create(ForgeRegistries.BLOCKS, ID);
     public static final DeferredRegister<Item> ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, ID);
@@ -166,14 +168,26 @@ public final class NorthernBiomes {
         allowFrostedSpawn(event,EntityType.FOX);
         allowFrostedSpawn(event,EntityType.RABBIT);
         allowFrostedSpawn(event,EntityType.POLAR_BEAR);
-        allowFrostedSpawn(event,EntityType.HORSE);
+        // Preserve vanilla spawns outside our biomes, but deny normal wild
+        // spawns in custom biomes even if another mod adds the animal to a table.
+        event.register(EntityType.HORSE,(type,level,reason,pos,random)->{
+            var b=level.getBiome(pos);
+            return !wildSpawn(reason)||!isNorthern(b)||b.is(NORDIC_MEADOW);
+        },SpawnPlacementRegisterEvent.Operation.AND);
+        event.register(EntityType.LLAMA,(type,level,reason,pos,random)->
+            !wildSpawn(reason)||!isNorthern(level.getBiome(pos)),SpawnPlacementRegisterEvent.Operation.AND);
         allowFrostedSpawn(event,EntityType.DONKEY);
-        allowFrostedSpawn(event,EntityType.LLAMA);
         allowFrostedSpawn(event,EntityType.GOAT);
-        event.register(EntityType.SALMON,(type,level,reason,pos,random)->(level.getBiome(pos).is(GLACIAL_LAKES)||level.getBiome(pos).is(NORDIC_MOUNTAINS))
+        event.register(EntityType.SALMON,(type,level,reason,pos,random)->(level.getBiome(pos).is(GLACIAL_LAKES)||level.getBiome(pos).is(NORDIC_LAKE)||level.getBiome(pos).is(NORDIC_MOUNTAINS))
             &&level.getFluidState(pos).is(net.minecraft.tags.FluidTags.WATER)
             &&level.getFluidState(pos.below()).is(net.minecraft.tags.FluidTags.WATER)
             &&level.getFluidState(pos.above()).is(net.minecraft.tags.FluidTags.WATER),SpawnPlacementRegisterEvent.Operation.OR);
+    }
+    private static boolean wildSpawn(net.minecraft.world.entity.MobSpawnType reason){
+        return reason==net.minecraft.world.entity.MobSpawnType.NATURAL||reason==net.minecraft.world.entity.MobSpawnType.CHUNK_GENERATION;
+    }
+    private static boolean isNorthern(net.minecraft.core.Holder<Biome> biome){
+        return biome.unwrapKey().map(k->k.location().getNamespace().equals(ID)).orElse(false);
     }
     private static <T extends Animal> void allowFrostedSpawn(SpawnPlacementRegisterEvent event,EntityType<T> type){
         // Include all Northern Biomes, not just taigas; retain the vanilla

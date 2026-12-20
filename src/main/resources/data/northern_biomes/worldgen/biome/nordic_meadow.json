@@ -149,12 +149,6 @@
         "weight": 2
       },
       {
-        "type": "minecraft:llama",
-        "minCount": 2,
-        "maxCount": 3,
-        "weight": 2
-      },
-      {
         "type": "minecraft:goat",
         "minCount": 2,
         "maxCount": 4,
