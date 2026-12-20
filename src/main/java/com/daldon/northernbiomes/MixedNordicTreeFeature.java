@@ -7,6 +7,7 @@ public final class MixedNordicTreeFeature extends Feature<NoneFeatureConfigurati
     public MixedNordicTreeFeature(boolean giant){super(NoneFeatureConfiguration.CODEC);this.giant=giant;}
     @Override public boolean place(FeaturePlaceContext<NoneFeatureConfiguration> ctx){
         var biome=ctx.level().getBiome(ctx.origin());
+        if(biome.is(NorthernBiomes.NORDIC_MOUNTAINS)||LargeLandformFeature.withinMountain(ctx,ctx.origin().getX(),ctx.origin().getZ()))return false;
         // Chestnuts are rare in normal taigas; alpine forests remain predominantly coniferous.
         if(!NorthernBiomes.barren(biome)&&!biome.is(NorthernBiomes.NORDIC_MOUNTAINS)
                 &&ctx.random().nextInt(giant?22:34)==0&&new ChestnutTreeFeature(giant).place(ctx))return true;

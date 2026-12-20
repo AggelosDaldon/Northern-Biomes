@@ -15,10 +15,10 @@ import java.util.*;
 
 /** Original procedural conifers. Staggered boughs, drooping outer needles, and a narrow leader. */
 public final class NordicTreeFeature extends Feature<NoneFeatureConfiguration> {
-    private final boolean giant,medium,frozen;
+    private final boolean giant,medium,avoidOverlap;
     public NordicTreeFeature(boolean giant) { this(giant?2:0); }
     public NordicTreeFeature(int size) { this(size,false); }
-    public NordicTreeFeature(int size,boolean frozen) { super(NoneFeatureConfiguration.CODEC); this.giant=size==2; this.medium=size==1;this.frozen=frozen; }
+    public NordicTreeFeature(int size,boolean avoidOverlap) { super(NoneFeatureConfiguration.CODEC); this.giant=size==2; this.medium=size==1;this.avoidOverlap=avoidOverlap; }
 
     @Override public boolean place(FeaturePlaceContext<NoneFeatureConfiguration> context) {
         WorldGenLevel level = context.level();
@@ -60,13 +60,13 @@ public final class NordicTreeFeature extends Feature<NoneFeatureConfiguration> {
         }
         // Branches are placed in offset whorls with gaps, not spherical foliage or
         // repeated perfect cones. Each bough has its own direction, droop and tips.
-        int first = frozen ? 2+random.nextInt(2) : giant ? 7+random.nextInt(4) : medium?5+random.nextInt(3):3+random.nextInt(2);
-        double maxReach = frozen ? 2.85 : giant ? (style==0 ? 4.5 : style==1 ? 5.6 : 5.0) : medium?3.9:2.3;
+        int first = giant ? 7+random.nextInt(4) : medium?5+random.nextInt(3):3+random.nextInt(2);
+        double maxReach = giant ? (style==0 ? 4.5 : style==1 ? 5.6 : 5.0) : medium?3.9:2.3;
         double phase = random.nextDouble()*Math.PI*2;
         for(int y=first, whorl=0; y<height-3; whorl++) {
             double fraction=(double)(height-y)/(height-first);
             double reach=.7+maxReach*Math.pow(fraction,0.88);
-            int arms=frozen?5:giant||medium ? 3+random.nextInt(2) : 3;
+            int arms=giant||medium ? 3+random.nextInt(2) : 3;
             double spin = phase+whorl*1.17+random.nextDouble()*.65;
             for(int arm=0;arm<arms;arm++) {
                 double angle=spin+2*Math.PI*arm/arms+(random.nextDouble()-.5)*.49;
@@ -78,11 +78,10 @@ public final class NordicTreeFeature extends Feature<NoneFeatureConfiguration> {
                 double droop=(giant?1.9:medium?1.2:.65)*(0.55+random.nextDouble()*.65)*fraction;
                 if(style==1)droop*=.75;
                 branch(logs,foliage,start,angle,length,droop,giant||medium,style,fraction,random);
-                if(frozen)lobe(foliage,start.offset((int)Math.round(Math.cos(angle)*length*.72),0,(int)Math.round(Math.sin(angle)*length*.72)),angle,1.9,1.6,1.55,random);
             }
             // Bridge only the core of nearby whorls, keeping visible outer gaps.
             lobe(foliage,core.above(y+1),0,1.25,1.15,.9,random);
-            y += frozen ? 1+random.nextInt(2) : giant ? (fraction>.35?5+random.nextInt(2):4+random.nextInt(2)) : medium?4+random.nextInt(2):3+random.nextInt(2);
+            y += giant ? (fraction>.35?5+random.nextInt(2):4+random.nextInt(2)) : medium?4+random.nextInt(2):3+random.nextInt(2);
         }
         // Compact crown and tapered needle-covered pointed tip.
         for (int y=height-(giant?6:4); y<=height+1; y++) {
@@ -90,21 +89,24 @@ public final class NordicTreeFeature extends Feature<NoneFeatureConfiguration> {
             double r = .52 + (giant?1.55:medium?1.3:1.0)*Math.max(0,t);
             lobe(foliage,core.above(y),phase,r,r, .8,random);
         }
-        if(frozen){
-            // Snow-encrusted conifer: overlapping drooping whorls plus a dense,
-            // irregular conical core. Leave a short exposed trunk and pointed tip.
-            for(int y=3;y<=height;y++){
-                double fraction=(height+1-y)/(double)(height-1);
-                double radius=.6+2.55*Math.pow(Math.max(0,fraction),.82);
-                lobe(foliage,core.above(y),phase,radius,radius*.92,1.35,random);
-            }
-        }
         foliage.add(core.above(height+1));
         // Check before modifying anything. Bushes and grass may be replaced,
         // trunks, rocks, containers and structures cannot.
-        for(BlockPos p:logs.keySet()) if(!level.ensureCanWrite(p) || !replaceable(level,p))return false;
+        for(BlockPos p:logs.keySet()) if(!level.ensureCanWrite(p) || !replaceable(level,p)
+                ||avoidOverlap&&level.getBlockState(p).is(BlockTags.LEAVES))return false;
         foliage.removeAll(logs.keySet());
-        foliage.removeIf(p-> !level.ensureCanWrite(p)||!replaceable(level,p)||!frozen&&NorthernBiomes.barren(level.getBiome(p)));
+        if(avoidOverlap){
+            // A few touching needles are natural; merging two whole crowns,
+            // or growing through the neighboring trunk, is not.
+            int overlap=0;
+            for(BlockPos p:foliage){
+                if(!level.ensureCanWrite(p))continue;
+                BlockState old=level.getBlockState(p);
+                if(old.is(BlockTags.LOGS)||old.is(BlockTags.LEAVES))overlap++;
+            }
+            if(overlap>Math.max(3,foliage.size()/12))return false;
+        }
+        foliage.removeIf(p-> !level.ensureCanWrite(p)||!replaceable(level,p)||NorthernBiomes.barren(level.getBiome(p)));
         // Vanilla's six-block leaf-support distance is maintained along every bough.
         Map<BlockPos,Integer> distance=new HashMap<>(); ArrayDeque<BlockPos> queue=new ArrayDeque<>();
         for(BlockPos p:logs.keySet()){distance.put(p,0);queue.add(p);}
@@ -115,7 +117,7 @@ public final class NordicTreeFeature extends Feature<NoneFeatureConfiguration> {
                 if(foliage.contains(q)&&!distance.containsKey(q)){distance.put(q,d+1);queue.addLast(q);}
             }
         }
-        BlockState wood=NorthernBiomes.LOG.get().defaultBlockState(),leaf=(frozen?NorthernBiomes.FROZEN_LEAVES.get():NorthernBiomes.LEAVES.get()).defaultBlockState();
+        BlockState wood=NorthernBiomes.LOG.get().defaultBlockState(),leaf=NorthernBiomes.LEAVES.get().defaultBlockState();
         for(var e:logs.entrySet())level.setBlock(e.getKey(),wood.setValue(RotatedPillarBlock.AXIS,e.getValue()),2);
         for(BlockPos p:foliage){Integer d=distance.get(p);if(d!=null)level.setBlock(p,leaf.setValue(LeavesBlock.DISTANCE,d),2);}
         return true;

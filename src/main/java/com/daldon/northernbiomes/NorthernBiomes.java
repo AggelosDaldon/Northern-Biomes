@@ -94,9 +94,10 @@ public final class NorthernBiomes {
     public static final RegistryObject<Block> PRESSURE_PLATE = block("nordic_spruce_pressure_plate", () -> new PressurePlateBlock(PressurePlateBlock.Sensitivity.EVERYTHING, props(Blocks.SPRUCE_PRESSURE_PLATE), SET));
     public static final RegistryObject<NordicGroundPlant> SHRUB = block("nordic_shrub", () -> new NordicGroundPlant(props(Blocks.FERN), true));
     public static final RegistryObject<NordicGroundPlant> GRASS = block("nordic_grass", () -> new NordicGroundPlant(props(Blocks.GRASS), false));
+    // Retired frozen tree IDs are compatibility aliases only; no new frozen species.
     public static final RegistryObject<LeavesBlock> FROZEN_LEAVES = block("frozen_nordic_spruce_leaves", () -> new LeavesBlock(props(Blocks.SPRUCE_LEAVES)));
     public static final RegistryObject<SaplingBlock> FROZEN_SAPLING = block("frozen_nordic_spruce_sapling", () -> new SaplingBlock(new net.minecraft.world.level.block.grower.AbstractTreeGrower() {
-        @Override protected ResourceKey<ConfiguredFeature<?, ?>> getConfiguredFeature(RandomSource random, boolean flowers) { return treeKey("frozen_nordic_spruce"); }
+        @Override protected ResourceKey<ConfiguredFeature<?, ?>> getConfiguredFeature(RandomSource random, boolean flowers) { return treeKey("nordic_spruce_small"); }
     }, props(Blocks.SPRUCE_SAPLING)) {
         @Override protected boolean mayPlaceOn(BlockState state, net.minecraft.world.level.BlockGetter level, net.minecraft.core.BlockPos pos) { return state.is(Blocks.SNOW_BLOCK)||super.mayPlaceOn(state,level,pos); }
     });
@@ -115,7 +116,7 @@ public final class NorthernBiomes {
     public static final RegistryObject<EntityType<NordicBoat.WithChest>> CHEST_BOAT_ENTITY = ENTITIES.register("nordic_spruce_chest_boat", () -> EntityType.Builder.<NordicBoat.WithChest>of(NordicBoat.WithChest::new, MobCategory.MISC).sized(1.375F, 0.5625F).clientTrackingRange(10).build(id("nordic_spruce_chest_boat").toString()));
     public static final RegistryObject<Item> BOAT = ITEMS.register("nordic_spruce_boat", () -> new NordicBoat.Placer(false));
     public static final RegistryObject<Item> CHEST_BOAT = ITEMS.register("nordic_spruce_chest_boat", () -> new NordicBoat.Placer(true));
-    public static final RegistryObject<Feature<?>> FROZEN_TREE = FEATURES.register("frozen_nordic_spruce", () -> new NordicTreeFeature(0,true));
+    public static final RegistryObject<Feature<?>> FROZEN_TREE = FEATURES.register("frozen_nordic_spruce", () -> new NordicTreeFeature(0));
     public static final RegistryObject<Feature<?>> MEDIUM_TREE = FEATURES.register("nordic_spruce_medium", () -> new NordicTreeFeature(1));
     public static final RegistryObject<Feature<?>> LANDFORM_CLEANUP = FEATURES.register("landform_cleanup", LandformCleanupFeature::new);
     public static final RegistryObject<Feature<?>> MOUNTAIN_FOREST = FEATURES.register("mountain_forest", MountainForestFeature::new);
@@ -149,7 +150,12 @@ public final class NorthernBiomes {
     static final RegistryObject<CreativeModeTab> TAB = TABS.register("northern_biomes", () -> CreativeModeTab.builder()
         .title(net.minecraft.network.chat.Component.translatable("itemGroup.northern_biomes"))
         .icon(() -> new ItemStack(LOG.get())).displayItems((parameters, output) -> {
-            for (var item : ITEMS.getEntries()) output.accept(item.get());
+            for (var item : ITEMS.getEntries()) {
+                // Keep old registry IDs loadable but remove the retired species
+                // from the creative inventory and all new feature generation.
+                if(item.getId().getPath().startsWith("frozen_nordic_spruce_"))continue;
+                output.accept(item.get());
+            }
         }).build());
 
     public NorthernBiomes() {

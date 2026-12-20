@@ -37,7 +37,7 @@
                   ]
                 }
               ],
-              "name": "northern_biomes:frozen_nordic_spruce_leaves"
+              "name": "northern_biomes:nordic_spruce_leaves"
             },
             {
               "type": "minecraft:item",
@@ -56,7 +56,7 @@
                   "enchantment": "minecraft:fortune"
                 }
               ],
-              "name": "northern_biomes:frozen_nordic_spruce_sapling"
+              "name": "northern_biomes:nordic_spruce_sapling"
             }
           ]
         }

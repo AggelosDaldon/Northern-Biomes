@@ -141,3 +141,9 @@ Optional larger TerraBlender regions: set `overworld_region_size = 5` (range 2â€
 - The new **Frosted Nordic Meadow** is a snowy open meadow with sparse trees and frost-covered Nordic Grass.
 - Deep Frozen Taiga uses regional, smoothly blended lowland heights, fewer icy patches and no generated snow drifts. Natural rivers and deep water remain.
 - Terrain and placement changes affect newly generated chunks. Back up existing worlds and test the new generation before release.
+
+### Additional mountain corrections (0.16.0, pending build)
+- Write the actual generated alpine surface biome into each new chunk's biome palette while keeping the noise source and underground palette below the corrected layer. This prevents phantom vanilla surface biomes and Deep Frozen Taiga on the custom massif. Actual lake basins get the appropriate lake biome; dry lake climate cells become their corresponding forest on the generated surface. The vanilla locate command still searches the underlying noise biome source, so its result is not necessarily a generated basin center.
+- Scan physical section contents before shaping rather than depending on potentially stale heightmaps. Buried modded geology no longer vetoes full-column shaping; protect block entities and unbreakable blocks, plus a conservative final isolated-column repair.
+- Retire the separate Frozen Nordic Spruce species. Legacy IDs remain hidden as ordinary-looking compatibility blocks with ordinary drops and sapling growth, preventing missing block IDs in existing saves. All new alpine groves use the little Nordic Spruce and intermediate Grand spruce with a world-aligned 10-block spacing grid, a canopy overlap check, and lighter summit forests. Snow caps are applied to exposed alpine needles.
+- No build or runtime test has been performed yet; verify on newly generated chunks, especially with Tectonic installed.

@@ -18,7 +18,7 @@ public final class BareNordicTreeFeature extends Feature<NoneFeatureConfiguratio
     @Override public boolean place(FeaturePlaceContext<NoneFeatureConfiguration> ctx){
         var level=ctx.level(); var random=ctx.random(); BlockPos base=ctx.origin();
         var soil=level.getBlockState(base.below());
-        if(!level.getBiome(base).is(NorthernBiomes.DEEP_FROZEN_TAIGA)
+        if(LargeLandformFeature.withinMountain(ctx,base.getX(),base.getZ())||!level.getBiome(base).is(NorthernBiomes.DEEP_FROZEN_TAIGA)
                 || !(soil.is(Blocks.SNOW_BLOCK)||soil.is(BlockTags.DIRT)))return false;
         int height=12+random.nextInt(7);
         if(base.getY()+height+1>=level.getMaxBuildHeight())return false;

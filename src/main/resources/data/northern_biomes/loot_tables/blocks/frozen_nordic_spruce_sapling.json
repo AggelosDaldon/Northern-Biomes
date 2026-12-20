@@ -6,7 +6,7 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "northern_biomes:frozen_nordic_spruce_sapling"
+          "name": "northern_biomes:nordic_spruce_sapling"
         }
       ],
       "conditions": [

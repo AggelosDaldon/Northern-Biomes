@@ -13,6 +13,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.QuartPos;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.WorldGenLevel;
@@ -331,7 +332,10 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
     // WG and final heightmaps are not always maintained at the same chunk status.
     // Read the actual states, not the heightmap estimate of a branch or plant.
     static BlockPos ground(WorldGenLevel level,int x,int z){
-        int y=Math.min(level.getMaxBuildHeight()-1,highest(level,x,z));
+        return groundFrom(level,x,z,highest(level,x,z));
+    }
+    private static BlockPos groundFrom(WorldGenLevel level,int x,int z,int ceiling){
+        int y=Math.min(level.getMaxBuildHeight()-1,ceiling);
         BlockPos.MutableBlockPos pos=new BlockPos.MutableBlockPos(x,y,z);
         while(y>level.getMinBuildHeight()){
             pos.set(x,y,z);BlockState state=level.getBlockState(pos);
@@ -339,6 +343,14 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
             y--;
         }
         return new BlockPos(x,y,z);
+    }
+    private static int actualHighest(WorldGenLevel level,int x,int z,int ceiling){
+        var chunk=level.getChunk(x>>4,z>>4);
+        BlockPos.MutableBlockPos pos=new BlockPos.MutableBlockPos();
+        for(int y=Math.min(ceiling,level.getMaxBuildHeight()-1);y>level.getMinBuildHeight();y--){
+            if(!chunk.getBlockState(pos.set(x,y,z)).isAir())return y;
+        }
+        return level.getMinBuildHeight();
     }
     private static BlockPos top(WorldGenLevel level,int x,int z){return ground(level,x,z);}
     static BlockPos plantingSurface(WorldGenLevel level,BlockPos p){return ground(level,p.getX(),p.getZ()).above();}
@@ -371,21 +383,105 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
         List<Plan> mountains=mountainsFor(ctx,x0,z0);
         boolean changed=false;
         RandomState state=state(ctx);
+        // Freeze the original physical scan ceiling before raising any column.
+        // Old heightmap estimates sometimes stop below a tall original column.
+        int ceiling=level.getChunk(x0>>4,z0>>4).getHighestSectionPosition()+15;
         for(int x=x0;x<x0+16;x++)for(int z=z0;z<z0+16;z++){
             Plan lake=dominantLake(lakes,x,z);
             double dl=lake==null?Double.MAX_VALUE:lakeDistance(lake,x,z);
             Plan mountain=dominantMountain(mountains,x,z);
             double dm=mountain==null?Double.MAX_VALUE:mountainDistance(mountain,x,z);
             if(lake!=null&&dl<=lake.radius()+lake.apron()&&(mountain==null||!mountain.stream().containsKey(key(x,z)))){
-                if(shapeLake(level,lake,x,z,dl))changed=true;
+                if(shapeLake(level,lake,x,z,dl,ceiling))changed=true;
             }else if(mountain!=null&&(dm<=mountain.radius()+mountain.apron()||mountain.stream().containsKey(key(x,z)))){
-                if(shapeMountain(level,mountain,x,z,dm))changed=true;
+                if(shapeMountain(level,mountain,x,z,dm,ceiling))changed=true;
             }else if(shapeDeepFlat(ctx,state,x,z))changed=true;
         }
         // Never place tree crowns during the raw terrain pass or across an
         // unshaped neighboring chunk. Biome vegetation follows the raised ground.
         if(changed)refreshHeightmaps(level,x0,z0);
-        return changed;
+        // F3, weather, biome-filtered vegetation and natural spawning use the
+        // actual stored chunk biome palette, not the old climate projection.
+        boolean biomesChanged=labelLandforms(ctx,state,x0,z0,mountains,lakes);
+        return changed||biomesChanged;
+    }
+
+    private record SurfaceBiome(Holder<Biome> replacement,int minQuart,boolean dryLake){}
+    /**
+     * Bake the planned surface biome into each generated chunk's 4x4 quart
+     * columns. Preserve the existing underground biome palette and every
+     * unrelated column; never change the dimension's noise generator.
+     * Raw biome-source sampling remains untouched for deterministic planning.
+     */
+    private static boolean labelLandforms(FeaturePlaceContext<NoneFeatureConfiguration> ctx,RandomState state,int x0,int z0,List<Plan> mountains,List<Plan> lakes){
+        WorldGenLevel level=ctx.level();
+        var chunk=level.getChunk(x0>>4,z0>>4);
+        var registry=level.registryAccess().registryOrThrow(Registries.BIOME);
+        var alpine=registry.getHolderOrThrow(NorthernBiomes.NORDIC_MOUNTAINS);
+        var glacial=registry.getHolderOrThrow(NorthernBiomes.GLACIAL_LAKES);
+        var warmLake=registry.getHolderOrThrow(NorthernBiomes.NORDIC_LAKE);
+        var frostForest=registry.getHolderOrThrow(NorthernBiomes.FROSTED_NORDIC_TAIGA);
+        var warmForest=registry.getHolderOrThrow(NorthernBiomes.NORDIC_TAIGA);
+        SurfaceBiome[][] labels=new SurfaceBiome[4][4];
+        int sea=ctx.chunkGenerator().getSeaLevel();
+        boolean any=false;
+        for(int i=0;i<4;i++)for(int j=0;j<4;j++){
+            int x=x0+i*4+2,z=z0+j*4+2;
+            int y=ground(level,x,z).getY();
+            Plan m=dominantMountain(mountains,x,z),l=dominantLake(lakes,x,z);
+            boolean actualLake=l!=null&&lakeDistance(l,x,z)<=l.radius()+1
+                    &&Math.abs(y-l.y())<=2&&waterOrIce(level.getBlockState(new BlockPos(x,y,z)));
+            Holder<Biome> desired=null;
+            int floor=Math.max(sea-10,y-12);
+            if(m!=null&&(mountainDistance(m,x,z)<=m.radius()+m.apron()*.6
+                    ||m.stream().containsKey(key(x,z)))&&!actualLake){
+                desired=alpine;
+                // The massif may be high above the original valley; label the
+                // complete new surface and air above it, without touching caves.
+                floor=Math.max(sea-12,Math.min(m.y()-10,y-8));
+            }else if(actualLake){
+                desired=l.frozenLake()?glacial:warmLake;
+                floor=Math.max(sea-12,y-18);
+            }
+            Holder<Biome> before=chunk.getNoiseBiome(QuartPos.fromBlock(x),QuartPos.fromBlock(y),QuartPos.fromBlock(z));
+            boolean dry=desired==null&&(before.is(NorthernBiomes.GLACIAL_LAKES)||before.is(NorthernBiomes.NORDIC_LAKE));
+            if(desired!=null||dry){
+                labels[i][j]=new SurfaceBiome(desired,QuartPos.fromBlock(floor),dry);
+                any=true;
+            }
+        }
+        if(!any)return false;
+        // Snapshot the original quart palette before reconstructing sections.
+        // This keeps unrelated underground and adjacent biome samples intact.
+        int minQ=QuartPos.fromBlock(chunk.getMinBuildHeight());
+        int maxQ=QuartPos.fromBlock(chunk.getMaxBuildHeight()-1);
+        int qx0=QuartPos.fromBlock(x0),qz0=QuartPos.fromBlock(z0);
+        List<Holder<Biome>> original=new ArrayList<>((maxQ-minQ+1)*16);
+        for(int qy=minQ;qy<=maxQ;qy++)for(int i=0;i<4;i++)for(int j=0;j<4;j++)
+            original.add(chunk.getNoiseBiome(qx0+i,qy,qz0+j));
+        chunk.fillBiomesFromNoise((qx,qy,qz,sampler)->{
+            int q=Math.max(minQ,Math.min(maxQ,qy));
+            Holder<Biome> old=original.get((q-minQ)*16+(qx&3)*4+(qz&3));
+            SurfaceBiome label=labels[qx&3][qz&3];
+            if(label==null||qy<label.minQuart())return old;
+            if(label.replacement()!=null)return label.replacement();
+            if(label.dryLake()){
+                if(old.is(NorthernBiomes.GLACIAL_LAKES))return frostForest;
+                if(old.is(NorthernBiomes.NORDIC_LAKE))return warmForest;
+            }
+            return old;
+        },state.sampler());
+        chunk.setUnsaved(true);
+        return true;
+    }
+    private static boolean waterOrIce(BlockState s){
+        return s.is(Blocks.WATER)||s.is(Blocks.ICE)||s.is(Blocks.PACKED_ICE)||s.is(Blocks.BLUE_ICE);
+    }
+    /** The independent bare/giant forest features must not plant inside an alpine massif. */
+    static boolean withinMountain(FeaturePlaceContext<NoneFeatureConfiguration> ctx,int x,int z){
+        if(!ctx.level().getLevel().dimension().equals(Level.OVERWORLD))return false;
+        Plan p=dominantMountain(mountainsFor(ctx,x&~15,z&~15),x,z);
+        return p!=null&&mountainDistance(p,x,z)<=p.radius()+p.apron()*.6;
     }
     private static List<Plan> mountainsFor(FeaturePlaceContext<NoneFeatureConfiguration> ctx,int x0,int z0){
         List<Plan> result=new ArrayList<>();
@@ -417,10 +513,14 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
         List<Plan> lakes=lakesFor(ctx,x0,z0,24);
         if(mountains.isEmpty()&&lakes.isEmpty())return false;
         boolean changed=false;BlockPos wolfSite=null;
-        // Jittered eight-block lattice, with big coherent groves and open clearings.
-        for(int dx=0;dx<16;dx+=8)for(int dz=0;dz<16;dz+=8){
-            long h=columnHash(x0+dx,z0+dz);
-            int x=x0+dx+2+(int)(h%4),z=z0+dz+2+(int)((h>>>12)%4);
+        // A world-aligned ten-block lattice prevents crowded trees at chunk
+        // borders. Keep groves, but allow a little air between tree crowns.
+        final int pitch=10;
+        for(int gx=Math.floorDiv(x0-2,pitch);gx<=Math.floorDiv(x0+15,pitch);gx++)
+            for(int gz=Math.floorDiv(z0-2,pitch);gz<=Math.floorDiv(z0+15,pitch);gz++){
+            long h=columnHash(gx*pitch,gz*pitch);
+            int x=gx*pitch+(int)(h%3),z=gz*pitch+(int)((h>>>12)%3);
+            if(x<x0||x>=x0+16||z<z0||z>=z0+16)continue;
             Plan m=dominantMountain(mountains,x,z);
             Plan lake=dominantLake(lakes,x,z);
             if(m==null){
@@ -450,17 +550,19 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
             double grove=noise(x,z,54,0x829eL)*.65+noise(x,z,25,0x49acL)*.35;
             if(bench&&wolfSite==null)wolfSite=b;
             // Deliberately leave some spacious bare benches for bases and paths.
-            double odds=bench?(grove>-.25?.79:.19):(t<.48&&grove>.15?.38:.10);
+            double odds=bench?(grove>-.25?.88:.21):(t<.48&&grove>.15?.40:.11);
             // Give the tarn a broad, walkable forest bench, with little irregular
             // open glades rather than a perfectly bare concentric ring.
             if(inTarn(m,x,z,36)){
                 double glade=noise(x,z,24,0x732fL)+.35*noise(x,z,12,0x623eL);
                 odds=glade<-.1?.06:.62;
             }
-            if(summit)odds=grove>-.32?.46:.12;
+            if(summit)odds=grove>-.32?.36:.10;
             if((h%1000)/1000.0>=odds)continue;
-            int size=t<.43&&h%5==0?1:0;
-            if(new NordicTreeFeature(size,summit).place(new FeaturePlaceContext<>(Optional.empty(),level,ctx.chunkGenerator(),ctx.random(),b,NoneFeatureConfiguration.INSTANCE)))changed=true;
+            // Small Nordic Taiga spruce and intermediate Grand spruces only.
+            // Alternate eligible medium sites so two broad crowns do not collide.
+            int size=!summit&&Math.floorMod(gx+gz,2)==0&&h%10<5?1:0;
+            if(new NordicTreeFeature(size,true).place(new FeaturePlaceContext<>(Optional.empty(),level,ctx.chunkGenerator(),ctx.random(),b,NoneFeatureConfiguration.INSTANCE)))changed=true;
         }
         for(int x=x0;x<x0+16;x++)for(int z=z0;z<z0+16;z++){
             if(columnHash(x,z)%100>=64)continue;
@@ -496,12 +598,20 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
         List<Plan> mountains=mountainsFor(ctx,x0,z0);
         if(lakes.isEmpty()&&mountains.isEmpty())return false;
         boolean changed=false;
+        int scanCeiling=level.getChunk(x0>>4,z0>>4).getHighestSectionPosition()+15;
         for(int x=x0;x<x0+16;x++)for(int z=z0;z<z0+16;z++){
             Plan m=dominantMountain(mountains,x,z);
             Plan lake=dominantLake(lakes,x,z);
             boolean onLake=lake!=null&&lakeDistance(lake,x,z)<=lake.radius()+lake.apron();
             if(m==null&&!onLake)continue;
-            int base=ground(level,x,z).getY(),ceiling=Math.min(level.getMaxBuildHeight()-1,highest(level,x,z)+1);
+            int physicalTop=actualHighest(level,x,z,scanCeiling);
+            int base=groundFrom(level,x,z,physicalTop).getY();
+            if(m!=null&&!onLake&&repairIsolatedMountainSpire(level,m,x,z,base,physicalTop)){
+                changed=true;
+                physicalTop=actualHighest(level,x,z,scanCeiling);
+                base=groundFrom(level,x,z,physicalTop).getY();
+            }
+            int ceiling=Math.min(level.getMaxBuildHeight()-1,physicalTop+1);
             if(m!=null&&mountainDistance(m,x,z)<m.radius()*.40){
                 BlockPos cap=new BlockPos(x,base,z);BlockState top=level.getBlockState(cap);
                 if(top.is(Blocks.GRANITE)||top.is(Blocks.DIORITE)||top.is(Blocks.ANDESITE)||top.is(Blocks.TUFF)||top.is(Blocks.GRAVEL)||top.is(Blocks.STONE)){
@@ -521,9 +631,44 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
                 }
                 if(remove){level.setBlock(pos,Blocks.AIR.defaultBlockState(),2);changed=true;}
             }
+            // Coat exposed needles on the snowy mountain even when the
+            // original vanilla climate did not schedule snowfall decoration.
+            if(m!=null&&mountainDistance(m,x,z)<=m.radius()&&columnHash(x,z)%100<68){
+                int y=actualHighest(level,x,z,scanCeiling);
+                BlockPos crown=new BlockPos(x,y,z);
+                BlockPos above=crown.above();
+                if(level.getBlockState(crown).is(BlockTags.LEAVES)&&level.isEmptyBlock(above)
+                        &&level.ensureCanWrite(above)&&Blocks.SNOW.defaultBlockState().canSurvive(level,above)){
+                    level.setBlock(above,Blocks.SNOW.defaultBlockState(),2);changed=true;
+                }
+            }
         }
         if(changed)refreshHeightmaps(level,x0,z0);
         return changed;
+    }
+    // Last-resort repair of a narrow, stranded natural column. Require a
+    // large height error and low neighboring ground; real ridges and all
+    // non-natural/structure blocks remain untouched.
+    private static boolean repairIsolatedMountainSpire(WorldGenLevel level,Plan m,int x,int z,int actual,int clear){
+        double d=mountainDistance(m,x,z);
+        if(d>m.radius()||inTarn(m,x,z,2)||m.stream().containsKey(key(x,z)))return false;
+        int target=(int)Math.round(mountainSurface(m,x,z,d));
+        if(actual-target<9)return false;
+        BlockPos p=new BlockPos(x,actual,z);
+        BlockState cap=level.getBlockState(p);
+        if(!(cap.is(BlockTags.DIRT)||cap.is(BlockTags.BASE_STONE_OVERWORLD)||cap.is(Blocks.SNOW_BLOCK)||waterOrIce(cap)))return false;
+        int neighbors=0;
+        for(var dir:net.minecraft.core.Direction.Plane.HORIZONTAL){
+            int a=x+dir.getStepX()*2,b=z+dir.getStepZ()*2;
+            int near=ground(level,a,b).getY();
+            if(near<=actual-7&&Math.abs(near-target)<=6)neighbors++;
+        }
+        if(neighbors<3||!safeColumn(level,x,z,target-3,clear))return false;
+        clearAbove(level,x,z,clear,target);
+        // Do not refill the deep column; only restore a natural snowy cap.
+        for(int y=target-3;y<target;y++)set(level,x,y,z,Blocks.DIRT.defaultBlockState());
+        set(level,x,target,z,Blocks.SNOW_BLOCK.defaultBlockState());
+        return true;
     }
     private static boolean supportedLeaves(WorldGenLevel level,BlockPos origin){
         java.util.ArrayDeque<BlockPos> queue=new java.util.ArrayDeque<>();
@@ -549,18 +694,35 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
         return true;
     }
     private static void set(WorldGenLevel level,int x,int y,int z,BlockState s){level.setBlock(new BlockPos(x,y,z),s,2);}
+    /**
+     * Called only in the raw new-chunk terrain pass. A modded ore or stone
+     * below the surface must not veto an entire column, leaving a tall pole.
+     * Preserve block entities and unbreakable blocks in the actual cut zone.
+     */
+    private static boolean safeTerrainCut(WorldGenLevel level,int x,int z,int anchor,int clear,int target){
+        if(anchor<level.getMinBuildHeight()+1||Math.max(clear,target)>=level.getMaxBuildHeight()-1
+                ||!level.ensureCanWrite(new BlockPos(x,target,z)))return false;
+        BlockPos.MutableBlockPos pos=new BlockPos.MutableBlockPos();
+        for(int y=Math.max(anchor,target-3);y<=clear;y++){
+            pos.set(x,y,z);
+            BlockState b=level.getBlockState(pos);
+            if(b.hasBlockEntity()||b.getDestroySpeed(level,pos)<0)return false;
+        }
+        return true;
+    }
     private static int blend(int base,int actual,double t){return (int)Math.round(base+(actual-base)*Math.max(0,Math.min(1,t)));}
-    private static boolean shapeLake(WorldGenLevel level,Plan p,int x,int z,double d){
-        int actual=top(level,x,z).getY(),clear=highest(level,x,z),water=p.y();
+    private static boolean shapeLake(WorldGenLevel level,Plan p,int x,int z,double d,int ceiling){
+        int clear=actualHighest(level,x,z,ceiling),actual=groundFrom(level,x,z,clear).getY(),water=p.y();
         if(d<=p.radius()){
             int depth=Math.max(2,Math.min(16,(int)Math.ceil(2+13*(1-Math.pow(d/p.radius(),1.5))+noise(x,z,18,0xace1L)*1.5)));
             int bed=water-depth;
             int anchor=solidAnchor(level,x,z,Math.min(actual,bed-2));
-            if(!safeColumn(level,x,z,anchor,Math.max(clear,water)))return false;
+            if(!safeTerrainCut(level,x,z,anchor,clear,bed))return false;
             for(int y=clear;y>water;y--)set(level,x,y,z,Blocks.AIR.defaultBlockState());
             long detail=columnHash(x,z);
             BlockState sediment=(detail%7==0?Blocks.SAND:detail%3==0?Blocks.GRAVEL:Blocks.CLAY).defaultBlockState();
-            for(int y=anchor;y<=bed;y++)set(level,x,y,z,y==bed?sediment:Blocks.CLAY.defaultBlockState());
+            for(int y=anchor;y<bed;y++)fillStone(level,x,y,z,Blocks.CLAY.defaultBlockState());
+            set(level,x,bed,z,sediment);
             for(int y=bed+1;y<water;y++)set(level,x,y,z,Blocks.WATER.defaultBlockState());
             set(level,x,water,z,(p.frozenLake()?Blocks.ICE:Blocks.WATER).defaultBlockState());
             // Clustered freshwater vegetation; all plants are in submerged source water.
@@ -586,7 +748,7 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
         else target=Math.max(Math.min(actual+2,water+1),Math.min(actual,target));
         if(target==actual)return false;
         int from=Math.min(actual,target)-2;
-        if(!safeColumn(level,x,z,from,Math.max(clear,target)))return false;
+        if(!safeTerrainCut(level,x,z,from,clear,target))return false;
         for(int y=clear;y>target;y--)set(level,x,y,z,Blocks.AIR.defaultBlockState());
         for(int y=Math.min(actual+1,target-1);y<target;y++)set(level,x,y,z,Blocks.DIRT.defaultBlockState());
         set(level,x,target,z,(p.frozenLake()?Blocks.SNOW_BLOCK:Blocks.GRASS_BLOCK).defaultBlockState());return true;
@@ -913,7 +1075,7 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
         Tarn lake=p.tarn();int water=lake.water();
         int bed=water-(int)Math.round(2+6*(1-d/lake.radius()));
         int anchor=solidAnchor(level,x,z,Math.min(Math.min(actual,bed-2),p.y()-20));
-        if(!safeColumn(level,x,z,anchor,Math.max(clear,water)))return false;
+        if(!safeTerrainCut(level,x,z,anchor,clear,bed))return false;
         clearAbove(level,x,z,clear,water);
         long detail=columnHash(x,z);
         for(int y=anchor;y<bed;y++)fillStone(level,x,y,z,Blocks.STONE.defaultBlockState());
@@ -934,14 +1096,16 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
         BlockPos pos=new BlockPos(x,y,z);BlockState old=level.getBlockState(pos);
         // Preserve the pre-existing solid stone/ore geology; fill the hollow above
         // and any isolated plants, snow or water trapped inside the new massif.
-        if(old.is(BlockTags.BASE_STONE_OVERWORLD)||old.is(BlockTags.COAL_ORES)||old.is(BlockTags.IRON_ORES)
+        if(old.hasBlockEntity()||old.getDestroySpeed(level,pos)<0
+                ||(!replaceableNatural(old)&&old.getFluidState().isEmpty()&&old.isSolidRender(level,pos))
+                ||old.is(BlockTags.BASE_STONE_OVERWORLD)||old.is(BlockTags.COAL_ORES)||old.is(BlockTags.IRON_ORES)
                 ||old.is(BlockTags.COPPER_ORES)||old.is(BlockTags.GOLD_ORES)||old.is(BlockTags.REDSTONE_ORES)
                 ||old.is(BlockTags.LAPIS_ORES)||old.is(BlockTags.DIAMOND_ORES)||old.is(BlockTags.EMERALD_ORES))return;
         set(level,x,y,z,stone);
     }
     private static int streamWater(StreamCell s){return s==null?Integer.MIN_VALUE:s.water();}
-    private static boolean shapeMountain(WorldGenLevel level,Plan p,int x,int z,double d){
-        int actual=top(level,x,z).getY(),clear=highest(level,x,z);
+    private static boolean shapeMountain(WorldGenLevel level,Plan p,int x,int z,double d,int ceiling){
+        int clear=actualHighest(level,x,z,ceiling),actual=groundFrom(level,x,z,clear).getY();
         double t=1-d/p.radius(),td=tarnDistance(p,x,z);
         if(p.tarn()!=null&&td<=p.tarn().radius())return shapeTarn(level,p,x,z,td,actual,clear);
         int target=d<=p.radius()?(int)Math.round(mountainSurface(p,x,z,d)):
@@ -959,7 +1123,7 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
         if(stream!=null&&stream.channel()){
             int water=stream.water(),bed=stream.bed();
             int anchor=solidAnchor(level,x,z,Math.min(Math.min(actual,bed-2),p.y()-20));
-            if(!safeColumn(level,x,z,anchor,Math.max(clear,water)))return false;
+            if(!safeTerrainCut(level,x,z,anchor,clear,bed))return false;
             clearAbove(level,x,z,clear,water);
             for(int y=anchor;y<bed;y++)fillStone(level,x,y,z,Blocks.STONE.defaultBlockState());
             set(level,x,bed,z,(columnHash(x,z)%4==0?Blocks.GRAVEL:Blocks.STONE).defaultBlockState());
@@ -983,7 +1147,7 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
         int coreBase=p.y()-24;
         if(d>p.radius())coreBase=blend(coreBase,Math.min(actual,target)-3,smooth(clamp((d-p.radius())/p.apron())));
         int anchor=solidAnchor(level,x,z,Math.min(Math.min(actual,target-4),coreBase));
-        if(!safeColumn(level,x,z,anchor,Math.max(clear,target)))return false;
+        if(!safeTerrainCut(level,x,z,anchor,clear,target))return false;
         long salt=columnHash(p.x(),p.z())&0xffffL;
         double seam=noise(x,z,37,salt)+.40*noise(x,z,15,salt+544);
         double rock=noise(x,z,28,salt+44)+.42*noise(x,z,11,salt+62);
