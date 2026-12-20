@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "type=bottom": {
+      "model": "northern_biomes:block/tracked_snow_slab"
+    },
+    "type=double": {
+      "model": "northern_biomes:block/tracked_snow"
+    },
+    "type=top": {
+      "model": "northern_biomes:block/tracked_snow_slab_top"
+    }
+  }
+}

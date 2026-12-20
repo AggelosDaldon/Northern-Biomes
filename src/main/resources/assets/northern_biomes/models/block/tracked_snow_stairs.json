@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/stairs",
+  "textures": {
+    "top": "northern_biomes:block/tracked_snow_0",
+    "bottom": "northern_biomes:block/tracked_snow_0",
+    "side": "northern_biomes:block/tracked_snow_0"
+  }
+}

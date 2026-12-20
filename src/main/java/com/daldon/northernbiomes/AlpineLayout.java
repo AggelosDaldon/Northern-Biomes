@@ -20,11 +20,11 @@ final class AlpineLayout {
         default double offset(int x,int z){return 0;}
     }
     record Trail(double height,double weight,boolean open,boolean clearing){}
-    record Cave(int floor,int roof,boolean chamber,boolean edge,int prop){}
+    record Cave(int floor,int roof,boolean chamber,boolean edge,int prop,int forward,int cross,boolean alongX){}
     record Point(int x,int z,int y){}
     record Route(List<Point> points,int cx,int cz,int y,int radius){}
-    record Layout(Map<Long,Trail> trails,Map<Long,Cave> caves,int branches,int caveCount,List<Point> heads,List<Point> mouths,Set<Long> paths,Set<Long> posts,List<Point> destinations){
-        static final Layout EMPTY=new Layout(Map.of(),Map.of(),0,0,List.of(),List.of(),Set.of(),Set.of(),List.of());
+    record Layout(Map<Long,Trail> trails,Map<Long,Cave> caves,int branches,int caveCount,List<Point> heads,List<Point> mouths,Set<Long> paths,Set<Long> posts,List<Point> destinations,Point mine){
+        static final Layout EMPTY=new Layout(Map.of(),Map.of(),0,0,List.of(),List.of(),Set.of(),Set.of(),List.of(),null);
         boolean path(int x,int z){return paths.contains(key(x,z));}
         boolean post(int x,int z){return posts.contains(key(x,z));}
         Trail trail(int x,int z){return trails.get(key(x,z));}
@@ -47,19 +47,19 @@ final class AlpineLayout {
         // Separate destinations around the mountain. Each is a usable,
         // fairly spacious base site joined to the main spiral by a gentle spur.
         double phase=random.nextDouble()*Math.PI*2;
-        int sectors=4+random.nextInt(2);
+        int sectors=5+random.nextInt(2);
         for(int sector=0;sector<sectors;sector++){
             Route best=null;
             int kind=sector%3;
-            boolean downhill=sector==0||sector==3&&sectors==5;
+            boolean downhill=sector%2==0;
             // Follow the inner contour. Positive offsets enter the wall.
             for(int attempt=0;attempt<(downhill?280:180);attempt++){
                 double a=phase+(sector+(random.nextDouble()-.5)*(attempt>=130?sectors:1))*Math.PI*2/sectors;
                 double r=radius*(.29+random.nextDouble()*.52);
                 int sx=cx+rnd(Math.cos(a)*r),sz=cz+rnd(Math.sin(a)*r);
                 if(Math.abs(terrain.offset(sx,sz))>24)continue;
-                int length=148+kind*14+random.nextInt(18);
-                int pad=26+kind*3+random.nextInt(4);
+                int length=160+kind*14+random.nextInt(18);
+                int pad=30+kind*3+random.nextInt(4);
                 double sweep=(random.nextBoolean()?1:-1)*length/(r+(downhill?95:0));
                 if(downhill)length+=82;
                 int rise=23+kind*5+random.nextInt(4);
@@ -96,9 +96,15 @@ final class AlpineLayout {
                         for(int k=1;k<gap;k++)nodes.add(new Point(rnd(mix(prev.x(),x,k/(double)gap)),rnd(mix(prev.z(),z,k/(double)gap)),prev.y()));
                     }
                     nodes.add(new Point(x,z,y));
-                    if(i==length && terrain.safeLand(x,z,pad+12)
+                    if(i==length && terrain.safeLand(x,z,pad+18)
                             && terrain.height(x-rnd(u*(pad+4)),z-rnd(v*(pad+4)))>=y+3){
                         boolean separate=true;
+                        // Avoid shearing pads at a safety boundary or across an earlier route.
+                        for(int k=0;k<16;k++){
+                            double bearing=k*Math.PI/8;
+                            int xx=x+rnd(Math.cos(bearing)*(pad+13)),zz=z+rnd(Math.sin(bearing)*(pad+13));
+                            if(!terrain.safeLand(xx,zz,3)||trails.containsKey(key(xx,zz))){separate=false;break;}
+                        }
                         for(Route old:accepted)if(Math.hypot(old.cx()-x,old.cz()-z)<old.radius()+pad+55)separate=false;
                         if(separate){
                             List<Point> steps=new ArrayList<>();
@@ -139,6 +145,7 @@ final class AlpineLayout {
         Map<Long,Cave> caves=new HashMap<>();
         List<Point> mouths=new ArrayList<>();
         int count=chooseCaves(cx,cz,radius,random,terrain,trails,caves,mouths);
+        Point mine=chooseMine(cx,cz,radius,random,terrain,trails,caves);
         // Surface detail only. No extra random calls, cuts or fills.
         Set<Long> paths=new HashSet<>(),posts=new HashSet<>();
         for(Route route:accepted){
@@ -148,15 +155,16 @@ final class AlpineLayout {
             }
             Point head=route.points().get(0);
             Point next=route.points().get(5);
-            posts.add(key(head.x()+3*Integer.signum(next.z()-head.z()),head.z()-3*Integer.signum(next.x()-head.x())));
+            posts.add(key(head.x()+5*Integer.signum(next.z()-head.z()),head.z()-5*Integer.signum(next.x()-head.x())));
         }
+        if(mine!=null)connect(terrain,mine,paths,posts);
         for(Point mouth:mouths)connect(terrain,mouth,paths,posts);
         return new Layout(java.util.Collections.unmodifiableMap(trails),java.util.Collections.unmodifiableMap(caves),accepted.size(),count,
                 accepted.stream().map(route->route.points().get(0)).toList(),List.copyOf(mouths),java.util.Collections.unmodifiableSet(paths),java.util.Collections.unmodifiableSet(posts),
-                accepted.stream().map(r->new Point(r.cx(),r.cz(),r.y())).toList());
+                accepted.stream().map(r->new Point(r.cx(),r.cz(),r.y())).toList(),mine);
     }
     private static void brush(Set<Long> paths,int x,int z){
-        for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)paths.add(key(x+i,z+j));
+        for(int i=-2;i<=2;i++)for(int j=-2;j<=2;j++)if(i*i+j*j<=5)paths.add(key(x+i,z+j));
     }
     private static void connect(Terrain terrain,Point start,Set<Long> paths,Set<Long> posts){
         int x=start.x(),z=start.z();
@@ -195,7 +203,7 @@ final class AlpineLayout {
         List<Point> nodes=route.points();
         for(int i=0;i<nodes.size();i++){
             Point p=nodes.get(i);
-            double width=2.55+.45*Math.sin(i*.27);
+            double width=3.45+.45*Math.sin(i*.27);
             double apron=6;
             int edge=(int)Math.ceil(width+apron);
             for(int dx=-edge;dx<=edge;dx++)for(int dz=-edge;dz<=edge;dz++){
@@ -231,6 +239,42 @@ final class AlpineLayout {
     private static double height(Terrain t,Map<Long,Trail> trail,int x,int z){
         Trail v=trail.get(key(x,z));double h=t.height(x,z);
         return v==null?h:mix(h,v.height(),v.weight());
+    }
+    // Place a single adit by testing whole cross-sections before reserving any columns.
+    private static Point chooseMine(int cx,int cz,int radius,Random random,Terrain terrain,Map<Long,Trail> trails,Map<Long,Cave> caves){
+        double start=random.nextDouble()*2*Math.PI;
+        int[][] dirs={{1,0},{-1,0},{0,1},{0,-1}};
+        for(int i=0;i<180;i++){
+            double angle=start+i*2.39996323,u=Math.cos(angle),v=Math.sin(angle);
+            for(double r=radius*.29;r<radius*.81;r+=4){
+                int x=cx+rnd(r*u),z=cz+rnd(r*v);
+                double offset=terrain.offset(x,z);
+                if(offset<54||offset>62||!terrain.shelf(x,z)||!terrain.safeLand(x,z,24))continue;
+                int y=rnd(terrain.height(x,z));
+                for(int[] dir:dirs){
+                    int dx=dir[0],dz=dir[1];
+                    if(Math.abs(terrain.height(x-3*dx,z-3*dz)-y)>1.5||terrain.height(x+10*dx,z+10*dz)<y+8)continue;
+                    Map<Long,Cave> cells=new HashMap<>();
+                    boolean valid=true;
+                    for(int f=-1;f<=24&&valid;f++){
+                        int width=f<12?2:4;
+                        for(int c=-width;c<=width;c++){
+                            int xx=x+dx*f-dz*c,zz=z+dz*f+dx*c;
+                            long k=key(xx,zz);
+                            int roof=y+(f<12?6:8);
+                            double surface=terrain.height(xx,zz);
+                            if(caves.containsKey(k)||trails.containsKey(k)||!terrain.safeLand(xx,zz,2)
+                                    ||surface<y-1||f>=10&&surface<roof+1||f<=0&&surface>y+3){
+                                valid=false;break;
+                            }
+                            cells.put(k,new Cave(y,roof,false,false,4,f,c,dx!=0));
+                        }
+                    }
+                    if(valid){caves.putAll(cells);return new Point(x,z,y);}
+                }
+            }
+        }
+        return null;
     }
     private static int chooseCaves(int cx,int cz,int r,Random random,Terrain terrain,Map<Long,Trail> trails,Map<Long,Cave> caves,List<Point> mouths){
         final int[][] directions={{1,0},{-1,0},{0,1},{0,-1}};
@@ -280,11 +324,10 @@ final class AlpineLayout {
                         int floor=y+(f>length/2?1:0)+(a>.90?1:0);
                         int ceiling=floor+Math.max(3,rnd((8+3.5*bulge)*Math.sqrt(Math.max(.35,1-a*a))));
                         if(f>=14&&height(terrain,trails,xx,zz)<ceiling+2){ok=false;break;}
-                        int skullZ=(f-length+8)*dz+(cross-2)*pz;
-                        int skullX=(f-length+8)*dx+(cross-2)*px;
+                        int rib=f-length/2-3;
                         int prop=a>1?-1:f==length-6&&cross==0?1:
-                                skullX==0&&skullZ==0?2:skullX==0&&skullZ==1?3:0;
-                        candidate.put(key(xx,zz),new Cave(floor,ceiling,f>=12,a>.76||f>=length-2,prop));
+                                Math.abs(rib)<=3&&Math.abs(cross)<=8?3:0;
+                        candidate.put(key(xx,zz),new Cave(floor,ceiling,f>=12,a>.76||f>=length-2,prop,rib,cross,dx!=0));
                     }
                 }
                 if(!ok||candidate.size()<80)continue;

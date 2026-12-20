@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "#  ",
+    "## ",
+    "###"
+  ],
+  "key": {
+    "#": {
+      "item": "northern_biomes:tracked_snow"
+    }
+  },
+  "result": {
+    "item": "northern_biomes:tracked_snow_stairs",
+    "count": 4
+  }
+}

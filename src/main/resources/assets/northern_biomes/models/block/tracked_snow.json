@@ -1,8 +1,6 @@
 {
-  "parent": "minecraft:block/cube_bottom_top",
+  "parent": "minecraft:block/cube_all",
   "textures": {
-    "top": "northern_biomes:block/tracked_snow_0",
-    "bottom": "minecraft:block/snow",
-    "side": "minecraft:block/snow"
+    "all": "northern_biomes:block/tracked_snow_0"
   }
 }

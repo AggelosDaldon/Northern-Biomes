@@ -11,6 +11,7 @@ public final class AlpineCommands {
     @SubscribeEvent
     public static void register(RegisterCommandsEvent event) {
         event.getDispatcher().register(Commands.literal("nordiclocate").requires(s -> s.hasPermission(2))
+                .then(Commands.literal("mine").executes(c -> LargeLandformFeature.locate(c.getSource(),false,true)))
                 .then(Commands.literal("cave").executes(c -> LargeLandformFeature.locate(c.getSource(),true)))
                 .then(Commands.literal("trail").executes(c -> LargeLandformFeature.locate(c.getSource(),false))));
     }

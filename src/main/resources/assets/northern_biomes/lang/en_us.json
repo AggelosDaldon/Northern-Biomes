@@ -78,5 +78,10 @@
   "biome.northern_biomes.frosted_nordic_meadow": "Frosted Nordic Meadow",
   "block.northern_biomes.ice_icicle": "Ice Icicle",
   "block.northern_biomes.tracked_snow": "Tracked Snow",
-  "block.northern_biomes.skeletal_remains": "Skeletal Remains"
+  "block.northern_biomes.skeletal_remains": "Skeletal Remains",
+  "block.northern_biomes.snow_stairs": "Snow Stairs",
+  "block.northern_biomes.snow_slab": "Snow Slab",
+  "block.northern_biomes.tracked_snow_stairs": "Tracked Snow Stairs",
+  "block.northern_biomes.tracked_snow_slab": "Tracked Snow Slab",
+  "block.northern_biomes.hollow_nordic_spruce_log": "Hollow Nordic Spruce Log"
 }

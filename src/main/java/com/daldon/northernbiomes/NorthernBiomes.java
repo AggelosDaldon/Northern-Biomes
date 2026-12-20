@@ -70,6 +70,22 @@ public final class NorthernBiomes {
 
     public static final RegistryObject<Block> NORDIC_LOAM = block("nordic_loam", () -> new Block(props(Blocks.COARSE_DIRT)));
     public static final RegistryObject<RotatedPillarBlock> TRACKED_SNOW = block("tracked_snow", () -> new RotatedPillarBlock(props(Blocks.SNOW_BLOCK)));
+    public static final RegistryObject<Block> SNOW_SLAB = block("snow_slab", () -> new SlabBlock(props(Blocks.SNOW_BLOCK)));
+    public static final RegistryObject<Block> SNOW_STAIRS = block("snow_stairs", () -> new StairBlock(Blocks.SNOW_BLOCK::defaultBlockState,props(Blocks.SNOW_BLOCK)));
+    public static final RegistryObject<Block> TRACKED_SNOW_SLAB = block("tracked_snow_slab", () -> new SlabBlock(props(Blocks.SNOW_BLOCK)));
+    public static final RegistryObject<Block> TRACKED_SNOW_STAIRS = block("tracked_snow_stairs", () -> new StairBlock(() -> TRACKED_SNOW.get().defaultBlockState(),props(Blocks.SNOW_BLOCK)));
+    public static final RegistryObject<RotatedPillarBlock> HOLLOW_LOG = block("hollow_nordic_spruce_log", () ->
+            new RotatedPillarBlock(props(Blocks.SPRUCE_LOG).noOcclusion()) {
+                private final net.minecraft.world.phys.shapes.VoxelShape[] shells={
+                    shell(box(0,3,3,16,13,13)),shell(box(3,0,3,13,16,13)),shell(box(3,3,0,13,13,16))};
+                private net.minecraft.world.phys.shapes.VoxelShape shell(net.minecraft.world.phys.shapes.VoxelShape hole){
+                    return net.minecraft.world.phys.shapes.Shapes.join(net.minecraft.world.phys.shapes.Shapes.block(),hole,net.minecraft.world.phys.shapes.BooleanOp.ONLY_FIRST);
+                }
+                @Override public net.minecraft.world.phys.shapes.VoxelShape getShape(BlockState state,
+                        net.minecraft.world.level.BlockGetter level,net.minecraft.core.BlockPos pos,net.minecraft.world.phys.shapes.CollisionContext ctx){
+                    return shells[state.getValue(AXIS).ordinal()];
+                }
+            });
     public static final RegistryObject<Block> NEEDLE_SOIL = block("needle_soil", () -> new Block(props(Blocks.COARSE_DIRT)));
     public static final RegistryObject<RotatedPillarBlock> STRIPPED_LOG = block("stripped_nordic_spruce_log", () -> new RotatedPillarBlock(props(Blocks.STRIPPED_SPRUCE_LOG)));
     public static final RegistryObject<RotatedPillarBlock> STRIPPED_WOOD = block("stripped_nordic_spruce_wood", () -> new RotatedPillarBlock(props(Blocks.STRIPPED_SPRUCE_WOOD)));
@@ -229,7 +245,7 @@ public final class NorthernBiomes {
             hanging.add(HANGING_SIGN.get()); hanging.add(WALL_HANGING_SIGN.get()); BlockEntityType.HANGING_SIGN.validBlocks = java.util.Set.copyOf(hanging);
             ChestnutWood.setup();
             for (RegistryObject<? extends Block> b : BLOCKS.getEntries()) {
-                if(b.getId().getPath().contains("chestnut")||b==SKELETAL_REMAINS||b==ICE_ICICLE)continue;
+                if(b.getId().getPath().contains("chestnut")||b.getId().getPath().contains("snow")||b==SKELETAL_REMAINS||b==ICE_ICICLE)continue;
                 int encouragement = (b == LEAVES || b == FROZEN_LEAVES) ? 30 : b == LOG || b == WOOD || b == STRIPPED_LOG || b == STRIPPED_WOOD ? 5 : 5;
                 int flammability = (b == LEAVES || b == FROZEN_LEAVES) ? 60 : b == LOG || b == WOOD || b == STRIPPED_LOG || b == STRIPPED_WOOD ? 5 : 20;
                 if (b != SAPLING && b != FROZEN_SAPLING && b != GRASS && b != SHRUB && b != NORDIC_LOAM && b != TRACKED_SNOW && b != NEEDLE_SOIL && b != POTATO_CROP && b != CARROT_CROP && b != ONION_CROP) ((FireBlock) Blocks.FIRE).setFlammable(b.get(), encouragement, flammability);

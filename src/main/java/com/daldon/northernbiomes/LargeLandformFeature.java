@@ -727,7 +727,7 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
             int size=!summit&&Math.floorMod(gx+gz,2)==0&&h%10<8?1:0;
             if(new NordicTreeFeature(size,true).place(new FeaturePlaceContext<>(Optional.empty(),level,ctx.chunkGenerator(),ctx.random(),b,NoneFeatureConfiguration.INSTANCE)))changed=true;
         }
-        if(columnHash(x0,z0)%220==0&&fallenTree(ctx,mountains,protectedAreas,x0,z0))changed=true;
+        if(columnHash(x0,z0)%83==0&&fallenTree(ctx,mountains,protectedAreas,x0,z0))changed=true;
         for(int x=x0;x<x0+16;x++)for(int z=z0;z<z0+16;z++){
             int drift=driftHeight(x,z);
             if((drift==0&&columnHash(x,z)%100>=64)||AlpineStructureGuard.weight(protectedAreas,x,z)<.999)continue;
@@ -784,8 +784,8 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
                 +1.6*noise(x,z,39,0x4583L)+.6*noise(x,z,15,0x73L);
     }
     private static boolean mainTrail(Plan m,int x,int z,double d,int margin){
-        return d>m.radius()*.145 && d<m.radius()*.93
-                && Math.abs(trailOffset(m,x,z,d))<2.1+margin;
+        return d>m.radius()*.17 && d<m.radius()*.93
+                && Math.abs(trailOffset(m,x,z,d))<3.15*smooth(clamp((d-m.radius()*.17)/10))+margin;
     }
     private static boolean openAlpineSite(Plan m,int x,int z,int margin){
         if(m==null)return false;
@@ -821,7 +821,7 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
             if(!old.isAir()&&!old.is(Blocks.SNOW)&&!old.canBeReplaced())return false;
             logs.add(pos);
         }
-        BlockState wood=NorthernBiomes.LOG.get().defaultBlockState().setValue(RotatedPillarBlock.AXIS,dir.getAxis());
+        BlockState wood=((h>>>26)%3==0?NorthernBiomes.LOG:NorthernBiomes.HOLLOW_LOG).get().defaultBlockState().setValue(RotatedPillarBlock.AXIS,dir.getAxis());
         for(BlockPos log:logs){
             level.setBlock(log,wood,2);
             if(columnHash(log.getX(),log.getZ())%4!=0&&level.isEmptyBlock(log.above())&&Blocks.SNOW.defaultBlockState().canSurvive(level,log.above()))
@@ -859,7 +859,7 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
             if(m!=null&&!onLake&&!inTarn(m,x,z,2)&&!m.stream().containsKey(key(x,z))&&m.layout().cave(x,z)==null){
                 double d=mountainDistance(m,x,z);
                 boolean post=m.layout().post(x,z);
-                if(post||m.layout().path(x,z)||mainTrail(m,x,z,d,0)){
+                if((post||m.layout().path(x,z)||mainTrail(m,x,z,d,0))&&supportedRoad(level,m,x,z,base,d)){
                     BlockPos cap=new BlockPos(x,base,z);
                     BlockState surface=level.getBlockState(cap);
                     BlockPos above=cap.above();
@@ -917,6 +917,20 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
     // Last-resort repair of a narrow, stranded natural column. Require a
     // large height error and low neighboring ground; real ridges and all
     // non-natural/structure blocks remain untouched.
+    // Check the final surface, including terrain clipped by structure protection.
+    private static boolean supportedRoad(WorldGenLevel level,Plan m,int x,int z,int y,double d){
+        if(Math.abs(y-mountainSurface(m,x,z,d))>2.5)return false;
+        BlockPos.MutableBlockPos pos=new BlockPos.MutableBlockPos();
+        for(int depth=1;depth<=3;depth++)
+            if(!level.getBlockState(pos.set(x,y-depth,z)).isSolidRender(level,pos))return false;
+        if(d<m.radius()*.32){
+            for(Direction dir:Direction.Plane.HORIZONTAL){
+                int a=x+dir.getStepX()*2,b=z+dir.getStepZ()*2;
+                if(mountainSurface(m,a,b,mountainDistance(m,a,b))<y-4)return false;
+            }
+        }
+        return true;
+    }
     private static boolean repairIsolatedMountainSpire(WorldGenLevel level,Plan m,int x,int z,int actual,int clear){
         double d=mountainDistance(m,x,z);
         if(d>m.radius()||inTarn(m,x,z,2)||m.stream().containsKey(key(x,z))||m.layout().cave(x,z)!=null)return false;
@@ -1155,7 +1169,7 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
     }
     private static double mountainHeight(Plan p,int x,int z,double d){
         double t=clamp(1-d/p.radius()),q=spiralPhase(p,x,z,d);
-        double fade=smooth(clamp(t/.08))*smooth(clamp((1-t)/.14));
+        double fade=smooth(clamp(t/.08))*smooth(clamp((1-t)/.17));
         double profile=t+fade*(terraceCurve(q)-q)/2.05;
         double bench=benchWeight(q)*fade;
         double rough=noise(x,z,100,0x72d9L)*9+noise(x,z,36,0x268bL)*4.3;
@@ -1472,6 +1486,10 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
             if(!level.ensureCanWrite(pos)||b.hasBlockEntity()||b.getDestroySpeed(level,pos)<0)return;
         }
         long h=columnHash(x,z);
+        if(cave.prop()==4){
+            carveMine(level,cave,x,z,ground);
+            return;
+        }
         if(cave.prop()==-1){
             for(int y=floor;y<=Math.min(ground,roof+2);y++)
                 set(level,x,y,z,((h+y)%6==0?Blocks.BLUE_ICE:Blocks.PACKED_ICE).defaultBlockState());
@@ -1496,8 +1514,7 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
                         if(level.getBlockEntity(site) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity chest)
                             chest.setLootTable(NorthernBiomes.id("chests/glacial_cave"),level.getSeed()^key(x,z));
                     }
-                    case 2 -> level.setBlock(site,Blocks.SKELETON_SKULL.defaultBlockState(),2);
-                    case 3 -> level.setBlock(site,NorthernBiomes.SKELETAL_REMAINS.get().defaultBlockState(),2);
+                    case 3 -> fossil(level,cave,x,z);
                 }
                 return;
             }
@@ -1514,16 +1531,67 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
         }
     }
 
+    private static void carveMine(WorldGenLevel level,AlpineLayout.Cave cell,int x,int z,int ground){
+        int y=cell.floor(),f=cell.forward(),c=cell.cross(),side=Math.abs(c);
+        BlockState log=NorthernBiomes.LOG.get().defaultBlockState();
+        BlockState beam=log.setValue(RotatedPillarBlock.AXIS,cell.alongX()?Direction.Axis.Z:Direction.Axis.X);
+        set(level,x,y,z,(f<0?NorthernBiomes.TRACKED_SNOW.get():Blocks.STONE).defaultBlockState());
+        for(int k=y+1;k<cell.roof()&&k<=ground;k++)set(level,x,k,z,Blocks.CAVE_AIR.defaultBlockState());
+        if(f==0||f==6||f==11){
+            if(side==2)for(int j=1;j<=4;j++)set(level,x,y+j,z,log);
+            set(level,x,y+5,z,beam);
+        }
+        if(c==0&&(f==0||f==6||f==11||f==18||f==23)){
+            int top=f<12?y+5:cell.roof();
+            if(f>=12)set(level,x,top,z,beam);
+            for(int j=top-1;j>y+3;j--)set(level,x,j,z,Blocks.CHAIN.defaultBlockState());
+            set(level,x,y+3,z,Blocks.LANTERN.defaultBlockState().setValue(net.minecraft.world.level.block.LanternBlock.HANGING,true));
+        }
+        if(f>=14&&side>=2){
+            int distance=Math.abs(f-(c<0?17:21))+4-side;
+            int stack=(c<0?4:3)-distance;
+            for(int j=1;j<=stack;j++)
+                set(level,x,y+j,z,(c<0?Blocks.IRON_ORE:distance==0||distance==1&&j==2?Blocks.DIAMOND_ORE:Blocks.GOLD_ORE).defaultBlockState());
+        }
+    }
+
+    // Articulated spine, tail, arched ribs, limbs and a skull with eye sockets.
+    private static void fossil(WorldGenLevel level,AlpineLayout.Cave cell,int x,int z){
+        int a=cell.cross(),b=cell.forward(),side=Math.abs(b),y=cell.floor();
+        Direction.Axis spine=cell.alongX()?Direction.Axis.Z:Direction.Axis.X;
+        Direction.Axis rib=cell.alongX()?Direction.Axis.X:Direction.Axis.Z;
+        for(int h=1;h<=5;h++){
+            Direction.Axis axis=null;
+            if(a<=4&&side==0&&h==(a< -5?1:2))axis=spine;
+            if(a== -5&&side==0&&h==1)axis=Direction.Axis.Y;
+            if(a>=-4&&a<=2&&a%2==0){
+                if(side<=1&&h==2||side==2&&h==3)axis=rib;
+                if(side==2&&(h==2||h==4))axis=Direction.Axis.Y;
+                if(side==1&&h==4)axis=rib;
+            }
+            if((a== -4||a==2)&&side<=3&&h==1)axis=rib;
+            if(side==3&&h==1&&(a== -5||a==3))axis=spine;
+            if(a>=5&&a<=7&&side<=1&&(h==1||h==3&&a<7||h==2&&(a==5||side==0)))axis=spine;
+            if(a==8&&side==0&&h==1)axis=spine;
+            if(a==5&&side==1&&h==4)axis=Direction.Axis.Y;
+            if(axis!=null)set(level,x,y+h,z,Blocks.BONE_BLOCK.defaultBlockState().setValue(RotatedPillarBlock.AXIS,axis));
+        }
+    }
+
     static int locate(net.minecraft.commands.CommandSourceStack source,boolean cave){
+        return locate(source,cave,false);
+    }
+    static int locate(net.minecraft.commands.CommandSourceStack source,boolean cave,boolean mine){
         var at=source.getPosition();
         AlpineLayout.Point nearest=null,destination=null;
         double best=Double.POSITIVE_INFINITY;
         for(var m:cache(source.getLevel().getChunkSource().randomState()).detailedMountain.values()){
-            for(var p:cave?m.layout().mouths():m.layout().heads()){
+            if(mine&&m.layout().mine()==null)continue;
+            for(var p:mine?List.of(m.layout().mine()):cave?m.layout().mouths():m.layout().heads()){
                 double distance=Math.hypot(at.x-p.x(),at.z-p.z());
                 if(distance<best){
                     best=distance;nearest=p;
-                    if(!cave)destination=m.layout().destinations().get(m.layout().heads().indexOf(p));
+                    if(!mine&&!cave)destination=m.layout().destinations().get(m.layout().heads().indexOf(p));
                 }
             }
         }
@@ -1532,11 +1600,11 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
             return 0;
         }
         String tp="/tp @s "+(nearest.x()+0.5)+" "+(nearest.y()+1)+" "+(nearest.z()+0.5);
-        String label="Planned ice cave";
+        String label=mine?"Planned mine entrance":"Planned ice cave";
         if(destination!=null){
             int rise=destination.y()-nearest.y();
             String type=rise<19?"Lookout":rise<26?"Settlement clearing":"High ridge";
-            label=type+" (+"+rise+") at "+destination.x()+" "+(destination.y()+1)+" "+destination.z()+" | Trailhead";
+            label=type+" ("+(rise>0?"+":"")+rise+") at "+destination.x()+" "+(destination.y()+1)+" "+destination.z()+" | Trailhead";
         }
         var msg=net.minecraft.network.chat.Component.literal(label+"  "+tp)
                 .withStyle(s->s.withClickEvent(new net.minecraft.network.chat.ClickEvent(net.minecraft.network.chat.ClickEvent.Action.SUGGEST_COMMAND,tp)));

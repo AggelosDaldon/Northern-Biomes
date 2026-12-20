@@ -3,6 +3,10 @@
   "values": [
     "northern_biomes:nordic_loam",
     "northern_biomes:needle_soil",
-    "northern_biomes:tracked_snow"
+    "northern_biomes:tracked_snow",
+    "northern_biomes:snow_stairs",
+    "northern_biomes:snow_slab",
+    "northern_biomes:tracked_snow_stairs",
+    "northern_biomes:tracked_snow_slab"
   ]
 }
