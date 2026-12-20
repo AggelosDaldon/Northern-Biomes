@@ -2,8 +2,8 @@
   "feature": "northern_biomes:bare_nordic_spruce",
   "placement": [
     {
-      "type": "minecraft:count",
-      "count": 3
+      "type": "minecraft:rarity_filter",
+      "chance": 4
     },
     {
       "type": "minecraft:in_square"

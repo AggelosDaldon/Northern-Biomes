@@ -81,3 +81,11 @@ Five original northern landscapes join the four existing forests:
 - **Deep Frozen Taiga**: leafless 12–18 block Nordic Spruce trunks with irregular branches, snow and ice crust, ice-blue fog/sky, ambient snowflake particles even in clear weather, sparse arctic wildlife and strays.
 
 Two TerraBlender climate palettes preserve the original forest types while allowing the new landscapes to occur naturally. No replacement of world noise settings or custom entity dependencies. These changes apply to newly generated chunks; changing the biome palette can change transitions at existing chunk boundaries.
+
+## 0.9.0 — Wider northern landscapes
+
+Broad temperature/humidity bands and greater northern region weighting group the nine biomes into larger neighboring landscapes; the underlying terrain generator, oceans, caves and major river climate slots remain unchanged. Deep Frozen Taiga favors low-relief high-erosion climate points, smooths small bumps on natural ground, and has roughly one bare-tree attempt per four chunks (previously three per chunk). The meadow occupies wider climate bands. Tundra variants have low persistent Nordic Spruce leaf bushes. Mossy boulder placement attempts reduced by 90%.
+
+Circular lakes with real water and a gently blended shore generate in mild and frosted Nordic land biomes (except Deep Frozen Taiga), more often in Glacial Lakes. Frozen lakes have an ice lid; unfrozen lakes have open water. Nordic Spruce trees grow around their perimeter. Lakes seek suitable ground and avoid structures, steep terrain, and existing water bodies.
+
+Optional larger TerraBlender regions: set `overworld_region_size = 5` (range 2–6) in `config/terrablender.toml` before creating a world. This is a global TerraBlender setting and the mod deliberately does not overwrite it. Biome size, adjacency and terrain slopes remain seed/generator dependent; back up existing worlds before updating.

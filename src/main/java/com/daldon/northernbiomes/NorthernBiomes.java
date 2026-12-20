@@ -44,7 +44,7 @@ public final class NorthernBiomes {
         return biome.is(NORDIC_MEADOW) || biome.is(NORDIC_TUNDRA) || biome.is(FROZEN_NORDIC_TUNDRA);
     }
     public static boolean barren(net.minecraft.core.Holder<Biome> biome) {
-        return biome.is(DEEP_FROZEN_TAIGA) || biome.is(GLACIAL_LAKES);
+        return biome.is(DEEP_FROZEN_TAIGA);
     }
     public static boolean frosted(net.minecraft.core.Holder<Biome> biome) {
         return biome.is(FROSTED_NORDIC_TAIGA) || biome.is(GRAND_FROSTED_NORDIC_TAIGA) || biome.is(FROZEN_NORDIC_TUNDRA)

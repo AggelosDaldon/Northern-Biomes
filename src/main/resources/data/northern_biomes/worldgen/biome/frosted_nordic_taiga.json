@@ -22,15 +22,17 @@
     "foliage_color": 5532257
   },
   "features": [
-    [],
+    [
+      "northern_biomes:glacial_lake"
+    ],
     [
       "minecraft:lake_lava_underground",
       "minecraft:lake_lava_surface"
     ],
     [
       "minecraft:amethyst_geode",
-      "minecraft:forest_rock",
-      "northern_biomes:frosted_forest_floor"
+      "northern_biomes:frosted_forest_floor",
+      "northern_biomes:rare_forest_rock"
     ],
     [
       "minecraft:monster_room",

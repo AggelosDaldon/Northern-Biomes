@@ -11,14 +11,9 @@ import net.minecraft.world.level.levelgen.feature.Feature;
 import net.minecraft.world.level.levelgen.feature.FeaturePlaceContext;
 import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConfiguration;
 import net.minecraft.util.RandomSource;
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
 
 /** Decoration-only winter floor: works with the active Overworld terrain generator.
- * Never writes outside the current chunk or either frosted biome, and never excavates
- * existing fluids, structures, caves, trunks, or stone outcrops to make a pond. */
+ * Modifies only local natural ground; the round-lake generator handles lakes separately. */
 public final class FrostedLandscapeFeature extends Feature<NoneFeatureConfiguration> {
     private final boolean drifts;
     public FrostedLandscapeFeature(boolean drifts) {
@@ -37,20 +32,12 @@ public final class FrostedLandscapeFeature extends Feature<NoneFeatureConfigurat
         WorldGenLevel level=ctx.level();RandomSource random=ctx.random();
         int minX=ctx.origin().getX() & ~15,minZ=ctx.origin().getZ() & ~15;
         if(drifts)return snowDrifts(level,random,minX,minZ);
-        boolean changed=false;
+        boolean changed=smoothDeep(level,minX,minZ);
         for(int x=minX;x<minX+16;x++)for(int z=minZ;z<minZ+16;z++){
             BlockPos p=ground(level,x,z);
             if(!frost(level,p)||!dirt(level.getBlockState(p))||!level.getFluidState(p.above()).isEmpty())continue;
             // Keep the underlying subsoil and topography; only the exposed dirt cap becomes snow.
             level.setBlock(p,Blocks.SNOW_BLOCK.defaultBlockState(),2);changed=true;
-        }
-        // Rare, small, flat-surface ice ponds. Trying a few candidate centers prevents
-        // a single rock or slope from suppressing all ponds in an otherwise flat chunk.
-        if(random.nextInt(3)==0){
-            for(int i=0;i<12;i++){
-                int x=minX+5+random.nextInt(6),z=minZ+5+random.nextInt(6);
-                if(!level.getBiome(ground(level,x,z).above()).is(NorthernBiomes.GLACIAL_LAKES)&&frozenPond(level,random,x,z)){changed=true;break;}
-            }
         }
         if(random.nextInt(3)==0) {
             int cx=minX+4+random.nextInt(8),cz=minZ+4+random.nextInt(8);
@@ -66,64 +53,40 @@ public final class FrostedLandscapeFeature extends Feature<NoneFeatureConfigurat
         }
         return changed;
     }
-    private static boolean frozenPond(WorldGenLevel level,RandomSource random,int cx,int cz){
-        int rx=2+random.nextInt(2),rz=2+random.nextInt(2);
-        List<BlockPos> basin=new ArrayList<>();Set<Long> footprint=new HashSet<>();
-        int low=Integer.MAX_VALUE,high=Integer.MIN_VALUE;
-        for(int dx=-rx;dx<=rx;dx++)for(int dz=-rz;dz<=rz;dz++){
-            double d=(double)(dx*dx)/(rx*rx)+(double)(dz*dz)/(rz*rz);
-            if(d>1.0)continue;
-            BlockPos p=ground(level,cx+dx,cz+dz);
-            if(!frost(level,p)||level.getBiome(p.above()).is(NorthernBiomes.GLACIAL_LAKES)||!level.getBlockState(p).is(Blocks.SNOW_BLOCK)||!level.isEmptyBlock(p.above()))return false;
-            low=Math.min(low,p.getY());high=Math.max(high,p.getY());
-            basin.add(p);footprint.add(key(p.getX(),p.getZ()));
-        }
-        if(basin.size()<12||high-low>2||low<level.getMinBuildHeight()+5)return false;
-        // The lowest adjacent snow cap sets the pond elevation, so a little natural
-        // undulation is acceptable without opening an accidental water channel.
-        for(BlockPos p:basin)for(var side:net.minecraft.core.Direction.Plane.HORIZONTAL){
-            BlockPos neighbor=p.relative(side);
-            if(footprint.contains(key(neighbor.getX(),neighbor.getZ())))continue;
-            BlockPos rim=ground(level,neighbor.getX(),neighbor.getZ());
-            if(!frost(level,rim)||!level.getBlockState(rim).is(Blocks.SNOW_BLOCK))return false;
-            low=Math.min(low,rim.getY());
-        }
-        if(high-low>2)return false;
-        // The entire pond and its 1-block shore must be supported. A natural 1-block
-        // water layer sits below the ice and is sealed by remaining soil around the rim.
-        for(BlockPos p:basin){
-            for(int y=low-1;y<=p.getY();y++){
-                BlockPos q=new BlockPos(p.getX(),y,p.getZ());
-                if(!level.ensureCanWrite(q)||(!solidSoil(level.getBlockState(q))&&!level.getBlockState(q).is(Blocks.STONE)))return false;
+    /** Small-scale smoothing, restricted to shallow natural ground in Deep Frozen Taiga.
+     * Major terrain shapes are deliberately left to the current noise generator. */
+    private static boolean smoothDeep(WorldGenLevel level,int minX,int minZ){
+        int[][] heights=new int[16][16],targets=new int[16][16];
+        for(int x=0;x<16;x++)for(int z=0;z<16;z++){
+            BlockPos p=ground(level,minX+x,minZ+z);
+            int y=p.getY();heights[x][z]=y;targets[x][z]=y;
+            if(!level.getBiome(p.above()).is(NorthernBiomes.DEEP_FROZEN_TAIGA)||!natural(level.getBlockState(p)))continue;
+            int sum=y*2,min=y,max=y,n=2;
+            for(var dir:net.minecraft.core.Direction.Plane.HORIZONTAL){
+                BlockPos q=ground(level,p.getX()+dir.getStepX()*4,p.getZ()+dir.getStepZ()*4);
+                if(!level.getBiome(q.above()).is(NorthernBiomes.DEEP_FROZEN_TAIGA)||!natural(level.getBlockState(q)))continue;
+                sum+=q.getY();n++;min=Math.min(min,q.getY());max=Math.max(max,q.getY());
             }
-            BlockPos bottom=new BlockPos(p.getX(),low-2,p.getZ());
-            if(!level.getBlockState(bottom).isSolidRender(level,bottom))return false;
-            for(var side:net.minecraft.core.Direction.Plane.HORIZONTAL){
-                BlockPos edge=new BlockPos(p.getX(),low,p.getZ()).relative(side);
-                if(footprint.contains(key(edge.getX(),edge.getZ())))continue;
-                BlockPos rim=ground(level,edge.getX(),edge.getZ());
-                if(!frost(level,rim)||rim.getY()<low||!level.getBlockState(rim).is(Blocks.SNOW_BLOCK))return false;
-                BlockPos seal=edge.below();
-                if(!level.getBlockState(seal).isSolidRender(level,seal))return false;
-            }
+            if(n>=5&&max-min<=9)targets[x][z]=y+Math.max(-2,Math.min(2,Math.round((float)sum/n)-y));
         }
-        boolean firstShore=true;
-        for(BlockPos p:basin){
-            BlockPos ice=new BlockPos(p.getX(),low,p.getZ());
-            for(int y=low+1;y<=p.getY();y++)level.setBlock(new BlockPos(p.getX(),y,p.getZ()),Blocks.AIR.defaultBlockState(),2);
-            level.setBlock(ice.below(),Blocks.WATER.defaultBlockState(),2);
-            boolean shore=false;
-            for(var side:net.minecraft.core.Direction.Plane.HORIZONTAL){
-                BlockPos q=ice.relative(side);
-                if(!footprint.contains(key(q.getX(),q.getZ()))){shore=true;break;}
+        boolean changed=false;
+        for(int x=0;x<16;x++)for(int z=0;z<16;z++){
+            int y=heights[x][z],target=targets[x][z];
+            if(y==target)continue;
+            BlockPos p=new BlockPos(minX+x,y,minZ+z);
+            boolean valid=true;
+            for(int k=Math.min(y,target)-1;k<=Math.max(y,target);k++){
+                BlockPos q=new BlockPos(p.getX(),k,p.getZ());
+                if(!level.ensureCanWrite(q)||(k<=y?!natural(level.getBlockState(q)):!level.isEmptyBlock(q))){valid=false;break;}
             }
-            boolean packed=shore&&(firstShore||random.nextInt(4)==0);
-            if(packed)firstShore=false;
-            level.setBlock(ice,packed?Blocks.PACKED_ICE.defaultBlockState():Blocks.ICE.defaultBlockState(),2);
+            if(!valid)continue;
+            for(int k=y;k>target;k--)level.setBlock(new BlockPos(p.getX(),k,p.getZ()),Blocks.AIR.defaultBlockState(),2);
+            for(int k=y+1;k<target;k++)level.setBlock(new BlockPos(p.getX(),k,p.getZ()),Blocks.DIRT.defaultBlockState(),2);
+            level.setBlock(new BlockPos(p.getX(),target,p.getZ()),Blocks.SNOW_BLOCK.defaultBlockState(),2);changed=true;
         }
-        return true;
+        return changed;
     }
-    private static long key(int x,int z){return ((long)x<<32)^(z&0xffffffffL);}
+    private static boolean natural(BlockState s){return dirt(s)||s.is(Blocks.SNOW_BLOCK)||s.is(Blocks.STONE);}
     private static boolean snowDrifts(WorldGenLevel level,RandomSource random,int minX,int minZ){
         if(random.nextInt(4)!=0)return false;
         boolean changed=false;int count=1+random.nextInt(2);
