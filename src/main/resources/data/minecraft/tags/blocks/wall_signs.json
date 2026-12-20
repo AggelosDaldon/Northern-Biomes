@@ -1,7 +1,4 @@
 {
   "replace": false,
-  "values": [
-    "northern_biomes:nordic_spruce_wall_sign",
-    "northern_biomes:chestnut_wall_sign"
-  ]
+  "values": []
 }

@@ -26,12 +26,16 @@ public final class NordicClient {
         };
     }
     @SubscribeEvent public static void tintBlocks(RegisterColorHandlersEvent.Block event){
+        event.register((s,l,p,i)->0xD6BFC5,NorthernBiomes.DOOR.get(),NorthernBiomes.TRAPDOOR.get());
+        event.register((s,l,p,i)->0xFFE6C5,ChestnutWood.DOOR.get(),ChestnutWood.TRAPDOOR.get());
         event.register((state,level,pos,index)->NordicTintModel.color(NordicTintModel.PLANK),plankBlocks());
         event.register((state,level,pos,index)->NordicTintModel.color(NordicTintModel.LEAF),NorthernBiomes.LEAVES.get(),NorthernBiomes.FROZEN_LEAVES.get(),NorthernBiomes.SHRUB.get());
         event.register((state,level,pos,index)->NordicTintModel.color(NordicTintModel.STRIPPED),NorthernBiomes.STRIPPED_LOG.get(),NorthernBiomes.STRIPPED_WOOD.get());
         event.register((state,level,pos,index)->NordicTintModel.color(index),ChestnutWood.LOG.get(),ChestnutWood.WOOD.get(),ChestnutWood.STRIP_LOG.get(),ChestnutWood.STRIP_WOOD.get(),ChestnutWood.LEAVES.get());
     }
     @SubscribeEvent public static void tintItems(RegisterColorHandlersEvent.Item event){
+        event.register((s,i)->0xD6BFC5,NorthernBiomes.DOOR.get(),NorthernBiomes.TRAPDOOR.get());
+        event.register((s,i)->0xFFE6C5,ChestnutWood.DOOR.get(),ChestnutWood.TRAPDOOR.get());
         event.register((stack,index)->NordicTintModel.color(NordicTintModel.PLANK),plankBlocks());
         event.register((stack,index)->NordicTintModel.color(NordicTintModel.LEAF),NorthernBiomes.LEAVES.get(),NorthernBiomes.FROZEN_LEAVES.get(),NorthernBiomes.SHRUB.get());
         event.register((stack,index)->NordicTintModel.color(NordicTintModel.STRIPPED),NorthernBiomes.STRIPPED_LOG.get(),NorthernBiomes.STRIPPED_WOOD.get());
@@ -46,16 +50,5 @@ public final class NordicClient {
                 return new NordicTintModel(model,cache);
             return model;
         });
-    }
-    @SubscribeEvent public static void renderers(EntityRenderersEvent.RegisterRenderers event) {
-        event.registerEntityRenderer(NorthernBiomes.BOAT_ENTITY.get(), ctx -> new Renderer(ctx, false,"nordic_spruce"));
-        event.registerEntityRenderer(NorthernBiomes.CHEST_BOAT_ENTITY.get(), ctx -> new Renderer(ctx, true,"nordic_spruce"));
-        event.registerEntityRenderer(ChestnutWood.BOAT_ENTITY.get(),ctx->new Renderer(ctx,false,"chestnut"));
-        event.registerEntityRenderer(ChestnutWood.CHEST_BOAT_ENTITY.get(),ctx->new Renderer(ctx,true,"chestnut"));
-    }
-    private static final class Renderer extends BoatRenderer {
-        private final ResourceLocation texture;
-        Renderer(EntityRendererProvider.Context ctx, boolean chest,String wood) { super(ctx, chest); texture = NorthernBiomes.id("textures/entity/" + (chest ? "chest_boat" : "boat") + "/" + wood + ".png"); }
-        @Override public Pair<ResourceLocation, ListModel<Boat>> getModelWithLocation(Boat boat) { return Pair.of(texture, super.getModelWithLocation(boat).getSecond()); }
     }
 }

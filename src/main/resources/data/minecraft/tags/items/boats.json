@@ -1,7 +1,4 @@
 {
   "replace": false,
-  "values": [
-    "northern_biomes:nordic_spruce_boat",
-    "northern_biomes:chestnut_boat"
-  ]
+  "values": []
 }

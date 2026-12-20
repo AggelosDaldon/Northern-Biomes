@@ -87,7 +87,9 @@ final class AlpineLayout {
                         start=rnd(terrain.height(x,z));
                     }
                     int y=start+(downhill?-1:1)*rnd(rise*climb);
-                    if(Math.abs(terrain.height(x,z)-y)>22)break;
+                    double delta=y-terrain.height(x,z);
+                    if(delta < -22 || delta > 22)break;
+                    if(downhill && delta>3 && i>0)y=Math.max(nodes.get(nodes.size()-1).y()-1,rnd(terrain.height(x,z))+3);
                     if(!nodes.isEmpty()){
                         Point prev=nodes.get(nodes.size()-1);
                         int gap=Math.max(Math.abs(prev.x()-x),Math.abs(prev.z()-z));
@@ -131,14 +133,7 @@ final class AlpineLayout {
                 accepted.add(best);
                 stampTrail(trails,best,terrain);
                 stampClearing(trails,best,terrain);
-                // Keep the intended grade through the transition to the pad.
-                for(Point point:best.points()){
-                    for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
-                        int x=point.x()+i,z=point.z()+j;
-                        double grade=point.y();
-                        trails.put(key(x,z),new Trail(grade,1,true,false));
-                    }
-                }
+                // Keep the exact centerline. Shoulders use the nearest sample.
                 for(Point point:best.points())trails.put(key(point.x(),point.z()),new Trail(point.y(),1,true,false));
             }
         }
@@ -201,10 +196,11 @@ final class AlpineLayout {
     }
     private static void stampTrail(Map<Long,Trail> map,Route route,Terrain terrain){
         List<Point> nodes=route.points();
+        Map<Long,Integer> nearest=new HashMap<>();
         for(int i=0;i<nodes.size();i++){
             Point p=nodes.get(i);
             double width=3.45+.45*Math.sin(i*.27);
-            double apron=6;
+            double apron=16;
             int edge=(int)Math.ceil(width+apron);
             for(int dx=-edge;dx<=edge;dx++)for(int dz=-edge;dz<=edge;dz++){
                 double d=Math.hypot(dx,dz);
@@ -212,15 +208,18 @@ final class AlpineLayout {
                 int x=p.x()+dx,z=p.z()+dz;
                 double w=1-smooth((d-width)/apron);
                 if(w<.02)continue;
-                Trail prev=map.get(key(x,z));
-                if(prev!=null&&w<=prev.weight()+.025)continue;
+                long k=key(x,z);
+                int distance=dx*dx+dz*dz;
+                if(distance>=nearest.getOrDefault(k,Integer.MAX_VALUE))continue;
+                if(!nearest.containsKey(k)&&map.containsKey(k)&&map.get(k).weight()>=w)continue;
                 if(!terrain.safeLand(x,z,1))continue;
-                put(map,x,z,new Trail(p.y(),w,d<=width+1,false));
+                nearest.put(k,distance);
+                map.put(k,new Trail(p.y(),w,d<=width+1,false));
             }
         }
     }
     private static void stampClearing(Map<Long,Trail> map,Route route,Terrain terrain){
-        int r=route.radius(),apron=17;
+        int r=route.radius(),apron=26;
         for(int dx=-r-apron;dx<=r+apron;dx++)for(int dz=-r-apron;dz<=r+apron;dz++){
             double a=Math.atan2(dz,dx);
             double d=Math.hypot(dx,dz)/(1+.13*Math.sin(3*a+route.cx()*.013)+.09*Math.cos(5*a+route.cz()*.023)+.04*Math.sin(7*a));
@@ -232,8 +231,15 @@ final class AlpineLayout {
             // Taper into the hillside but never raise the through road.
             double w=(1-smooth((d-r)/apron))*smooth((Math.abs(terrain.offset(x,z))-6)/14);
             Trail prior=map.get(key(x,z));
-            if(prior!=null&&prior.open())continue;
-            put(map,x,z,new Trail(y,w,d<r*.49,true));
+            // Taper at the actual iteration boundary, including the longer lobes.
+            w*=smooth((r+apron-Math.max(Math.abs(dx),Math.abs(dz)))/16.);
+            if(w<.001)continue;
+            if(prior!=null){
+                // Blend the pad underneath the road instead of switching heights.
+                double total=prior.weight()+(1-prior.weight())*w;
+                double target=mix(y,prior.height(),prior.weight()/total);
+                map.put(key(x,z),new Trail(target,total,prior.open()||d<r*.49,!prior.open()));
+            }else map.put(key(x,z),new Trail(y,w,d<r*.49,true));
         }
     }
     private static double height(Terrain t,Map<Long,Trail> trail,int x,int z){

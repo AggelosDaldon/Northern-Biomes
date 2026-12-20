@@ -1,7 +1,4 @@
 {
   "replace": false,
-  "values": [
-    "northern_biomes:nordic_spruce_hanging_sign",
-    "northern_biomes:chestnut_hanging_sign"
-  ]
+  "values": []
 }

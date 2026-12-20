@@ -55,7 +55,6 @@ public final class NorthernBiomes {
     }
     public static final DeferredRegister<Block> BLOCKS = DeferredRegister.create(ForgeRegistries.BLOCKS, ID);
     public static final DeferredRegister<Item> ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, ID);
-    public static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(ForgeRegistries.ENTITY_TYPES, ID);
     public static final DeferredRegister<Feature<?>> FEATURES = DeferredRegister.create(ForgeRegistries.FEATURES, ID);
     public static final DeferredRegister<CreativeModeTab> TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, ID);
     public static final BlockSetType SET = BlockSetType.register(new BlockSetType(ID + ":nordic_spruce"));
@@ -130,16 +129,6 @@ public final class NorthernBiomes {
         @Override protected ResourceKey<ConfiguredFeature<?, ?>> getConfiguredFeature(RandomSource random, boolean flowers) { return treeKey("nordic_spruce_small"); }
         @Override protected ResourceKey<ConfiguredFeature<?, ?>> getConfiguredMegaFeature(RandomSource random) { return treeKey("nordic_spruce_tree"); }
     }, props(Blocks.SPRUCE_SAPLING)));
-    public static final RegistryObject<Block> SIGN = BLOCKS.register("nordic_spruce_sign", () -> new StandingSignBlock(props(Blocks.SPRUCE_SIGN), WOOD_TYPE));
-    public static final RegistryObject<Block> WALL_SIGN = BLOCKS.register("nordic_spruce_wall_sign", () -> new WallSignBlock(props(Blocks.SPRUCE_WALL_SIGN), WOOD_TYPE));
-    public static final RegistryObject<Block> HANGING_SIGN = BLOCKS.register("nordic_spruce_hanging_sign", () -> new CeilingHangingSignBlock(props(Blocks.SPRUCE_HANGING_SIGN), WOOD_TYPE));
-    public static final RegistryObject<Block> WALL_HANGING_SIGN = BLOCKS.register("nordic_spruce_wall_hanging_sign", () -> new WallHangingSignBlock(props(Blocks.SPRUCE_WALL_HANGING_SIGN), WOOD_TYPE));
-    public static final RegistryObject<Item> SIGN_ITEM = ITEMS.register("nordic_spruce_sign", () -> new SignItem(new Item.Properties().stacksTo(16), SIGN.get(), WALL_SIGN.get()));
-    public static final RegistryObject<Item> HANGING_SIGN_ITEM = ITEMS.register("nordic_spruce_hanging_sign", () -> new HangingSignItem(HANGING_SIGN.get(), WALL_HANGING_SIGN.get(), new Item.Properties().stacksTo(16)));
-    public static final RegistryObject<EntityType<NordicBoat>> BOAT_ENTITY = ENTITIES.register("nordic_spruce_boat", () -> EntityType.Builder.<NordicBoat>of(NordicBoat::new, MobCategory.MISC).sized(1.375F, 0.5625F).clientTrackingRange(10).build(id("nordic_spruce_boat").toString()));
-    public static final RegistryObject<EntityType<NordicBoat.WithChest>> CHEST_BOAT_ENTITY = ENTITIES.register("nordic_spruce_chest_boat", () -> EntityType.Builder.<NordicBoat.WithChest>of(NordicBoat.WithChest::new, MobCategory.MISC).sized(1.375F, 0.5625F).clientTrackingRange(10).build(id("nordic_spruce_chest_boat").toString()));
-    public static final RegistryObject<Item> BOAT = ITEMS.register("nordic_spruce_boat", () -> new NordicBoat.Placer(false));
-    public static final RegistryObject<Item> CHEST_BOAT = ITEMS.register("nordic_spruce_chest_boat", () -> new NordicBoat.Placer(true));
     public static final RegistryObject<Feature<?>> FROZEN_TREE = FEATURES.register("frozen_nordic_spruce", () -> new NordicTreeFeature(0));
     public static final RegistryObject<Feature<?>> MEDIUM_TREE = FEATURES.register("nordic_spruce_medium", () -> new NordicTreeFeature(1));
     public static final RegistryObject<Feature<?>> LANDFORM_CLEANUP = FEATURES.register("landform_cleanup", LandformCleanupFeature::new);
@@ -185,7 +174,8 @@ public final class NorthernBiomes {
     public NorthernBiomes() {
         IEventBus bus = FMLJavaModLoadingContext.get().getModEventBus();
         ChestnutWood.init();
-        BLOCKS.register(bus); ITEMS.register(bus); FEATURES.register(bus); ENTITIES.register(bus); TABS.register(bus);
+        Timber.init(); Wildlife.init(bus);
+        BLOCKS.register(bus); ITEMS.register(bus); FEATURES.register(bus); TABS.register(bus);
         bus.addListener(this::setup);
         bus.addListener(this::spawns);
     }
@@ -238,11 +228,6 @@ public final class NorthernBiomes {
         event.enqueueWork(() -> {
             Regions.register(new NordicRegion(false));
             Regions.register(new NordicRegion(true));
-            // Preserve all vanilla and previously registered modded sign blocks.
-            var signs = new java.util.HashSet<>(BlockEntityType.SIGN.validBlocks);
-            signs.add(SIGN.get()); signs.add(WALL_SIGN.get()); BlockEntityType.SIGN.validBlocks = java.util.Set.copyOf(signs);
-            var hanging = new java.util.HashSet<>(BlockEntityType.HANGING_SIGN.validBlocks);
-            hanging.add(HANGING_SIGN.get()); hanging.add(WALL_HANGING_SIGN.get()); BlockEntityType.HANGING_SIGN.validBlocks = java.util.Set.copyOf(hanging);
             ChestnutWood.setup();
             for (RegistryObject<? extends Block> b : BLOCKS.getEntries()) {
                 if(b.getId().getPath().contains("chestnut")||b.getId().getPath().contains("snow")||b==SKELETAL_REMAINS||b==ICE_ICICLE)continue;

@@ -1,0 +1,76 @@
+package com.daldon.northernbiomes;
+
+import com.mojang.serialization.Codec;
+import java.util.*;
+import net.minecraft.core.Holder;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.entity.*;
+import net.minecraft.world.level.biome.*;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.common.world.*;
+import net.minecraftforge.event.entity.SpawnPlacementRegisterEvent;
+import net.minecraftforge.event.entity.living.MobSpawnEvent;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.registries.*;
+import static com.daldon.northernbiomes.NorthernBiomes.*;
+
+public record Wildlife() implements BiomeModifier {
+    private static final Codec<Wildlife> CODEC=Codec.unit(new Wildlife());
+    private static final Set<String> FOREST=Set.of("raccoon","boar","wild_boar","red_deer","deer","roe_deer","moose","elk","grizzly_bear","black_bear","brown_bear","bear","bald_eagle","golden_eagle","eagle","bison","squirrel","red_squirrel","owl","great_horned_owl","lynx","badger","hedgehog","turkey","woodpecker","songbird","red_fox","reindeer","caribou","snow_leopard","bighorn_sheep","ibex","mountain_goat","marmot","cougar","mountain_lion","wolverine","yak","arctic_fox","ptarmigan");
+    private static final Set<String> HIGH=Set.of("snow_leopard","bighorn_sheep","ibex","mountain_goat","marmot","cougar","mountain_lion","wolverine","yak","ptarmigan");
+    private static final Set<String> LARGE=Set.of("grizzly_bear","black_bear","brown_bear","bear","bald_eagle","golden_eagle","eagle","snow_leopard","lynx","cougar","mountain_lion","wolverine");
+    private static final Set<String> FARMS=Set.of("cow","sheep","pig","chicken","goat","rabbit","wooly_cow","woolly_cow","wooly_sheep","woolly_sheep","flecked_sheep","horned_sheep","highland_cattle","water_buffalo","albino_cow","wooly_pig","woolly_pig");
+    static void init(IEventBus bus){
+        var modifiers=DeferredRegister.create(ForgeRegistries.Keys.BIOME_MODIFIER_SERIALIZERS,ID);
+        modifiers.register("wildlife",()->CODEC);
+        modifiers.register(bus);
+        bus.addListener(Wildlife::placements);
+        MinecraftForge.EVENT_BUS.addListener(Wildlife::preventHostiles);
+    }
+    private static String animal(EntityType<?> type){
+        var id=ForgeRegistries.ENTITY_TYPES.getKey(type);
+        if(id==null||id.getNamespace().equals("minecraft")||type.getCategory()!=MobCategory.CREATURE)return "";
+        String path=id.getPath().replaceFirst("^(overhauled_|livestock_|wildlife_)","");
+        if(FOREST.contains(path))return path;
+        return FARMS.contains(path)&&(id.getNamespace().contains("livestock")||id.getNamespace().equals("meadow"))?path:"";
+    }
+    private static void placements(SpawnPlacementRegisterEvent event){
+        for(EntityType<?> type:ForgeRegistries.ENTITY_TYPES){
+            if(!animal(type).isEmpty()&&SpawnPlacements.getPlacementType(type)!=SpawnPlacements.Type.NO_RESTRICTIONS)snow(event,(EntityType<? extends Mob>)type);
+        }
+    }
+    private static <T extends Mob> void snow(SpawnPlacementRegisterEvent event,EntityType<T> type){
+        event.register(type,(entity,level,reason,pos,rng)->{
+            if(reason!=MobSpawnType.NATURAL&&reason!=MobSpawnType.CHUNK_GENERATION)return false;
+            if(!level.getBiome(pos).unwrapKey().map(k->k.location().getNamespace().equals(ID)).orElse(false))return false;
+            var ground=level.getBlockState(pos.below());
+            return (ground.is(Blocks.SNOW_BLOCK)||ground.is(Blocks.SNOW)&&level.getBlockState(pos.below(2)).is(Blocks.SNOW_BLOCK))
+                &&level.getFluidState(pos).isEmpty()&&level.getRawBrightness(pos,0)>8;
+        },SpawnPlacementRegisterEvent.Operation.OR);
+    }
+    private static void preventHostiles(MobSpawnEvent.FinalizeSpawn e){
+        var type=e.getEntity().getType();
+        if(type.getCategory()!=MobCategory.MONSTER||e.getSpawnType()==MobSpawnType.COMMAND||e.getSpawnType()==MobSpawnType.SPAWN_EGG)return;
+        var id=ForgeRegistries.ENTITY_TYPES.getKey(type);
+        if(id!=null&&id.getNamespace().equals("minecraft")&&e.getLevel().getBiome(e.getEntity().blockPosition()).is(NORDIC_MOUNTAINS))
+            e.setSpawnCancelled(true);
+    }
+    @Override public Codec<? extends BiomeModifier> codec(){return CODEC;}
+    @Override public void modify(Holder<Biome> biome,Phase phase,ModifiableBiomeInfo.BiomeInfo.Builder builder){
+        if(!biome.unwrapKey().map(k->k.location().getNamespace().equals(ID)).orElse(false))return;
+        var spawns=builder.getMobSpawnSettings();
+        if(phase==Phase.REMOVE&&biome.is(NORDIC_MOUNTAINS)){
+            spawns.getSpawner(MobCategory.MONSTER).removeIf(s->"minecraft".equals(ForgeRegistries.ENTITY_TYPES.getKey(s.type).getNamespace()));
+        }
+        if(phase!=Phase.ADD)return;
+        var creatures=spawns.getSpawner(MobCategory.CREATURE);
+        for(var type:ForgeRegistries.ENTITY_TYPES){
+            String name=animal(type);
+            if(name.isEmpty()||HIGH.contains(name)&&!biome.is(NORDIC_MOUNTAINS))continue;
+            if(creatures.stream().anyMatch(s->s.type==type))continue;
+            boolean rare=LARGE.contains(name);
+            spawns.addSpawn(MobCategory.CREATURE,new MobSpawnSettings.SpawnerData(type,rare?2:5,1,rare?1:3));
+        }
+    }
+}

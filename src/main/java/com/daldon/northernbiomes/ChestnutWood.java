@@ -37,20 +37,8 @@ public final class ChestnutWood {
     },p(Blocks.OAK_SAPLING)){
         @Override protected boolean mayPlaceOn(net.minecraft.world.level.block.state.BlockState state,net.minecraft.world.level.BlockGetter level,net.minecraft.core.BlockPos pos){return state.is(Blocks.SNOW_BLOCK)||super.mayPlaceOn(state,level,pos);}
     });
-    public static final RegistryObject<Block> SIGN=BLOCKS.register("chestnut_sign",()->new StandingSignBlock(p(Blocks.OAK_SIGN),TYPE));
-    public static final RegistryObject<Block> WALL_SIGN=BLOCKS.register("chestnut_wall_sign",()->new WallSignBlock(p(Blocks.OAK_WALL_SIGN),TYPE));
-    public static final RegistryObject<Block> HANGING=BLOCKS.register("chestnut_hanging_sign",()->new CeilingHangingSignBlock(p(Blocks.OAK_HANGING_SIGN),TYPE));
-    public static final RegistryObject<Block> WALL_HANGING=BLOCKS.register("chestnut_wall_hanging_sign",()->new WallHangingSignBlock(p(Blocks.OAK_WALL_HANGING_SIGN),TYPE));
-    public static final RegistryObject<Item> SIGN_ITEM=ITEMS.register("chestnut_sign",()->new SignItem(new Item.Properties().stacksTo(16),SIGN.get(),WALL_SIGN.get()));
-    public static final RegistryObject<Item> HANGING_ITEM=ITEMS.register("chestnut_hanging_sign",()->new HangingSignItem(HANGING.get(),WALL_HANGING.get(),new Item.Properties().stacksTo(16)));
-    public static final RegistryObject<EntityType<NordicBoat>> BOAT_ENTITY=ENTITIES.register("chestnut_boat",()->EntityType.Builder.<NordicBoat>of(NordicBoat::new,MobCategory.MISC).sized(1.375F,.5625F).clientTrackingRange(10).build(id("chestnut_boat").toString()));
-    public static final RegistryObject<EntityType<NordicBoat.WithChest>> CHEST_BOAT_ENTITY=ENTITIES.register("chestnut_chest_boat",()->EntityType.Builder.<NordicBoat.WithChest>of(NordicBoat.WithChest::new,MobCategory.MISC).sized(1.375F,.5625F).clientTrackingRange(10).build(id("chestnut_chest_boat").toString()));
-    public static final RegistryObject<Item> BOAT=ITEMS.register("chestnut_boat",()->new NordicBoat.Placer(false,true));
-    public static final RegistryObject<Item> CHEST_BOAT=ITEMS.register("chestnut_chest_boat",()->new NordicBoat.Placer(true,true));
     static void init(){}
     static void setup(){
-        var signs=new java.util.HashSet<>(BlockEntityType.SIGN.validBlocks);signs.add(SIGN.get());signs.add(WALL_SIGN.get());BlockEntityType.SIGN.validBlocks=java.util.Set.copyOf(signs);
-        var hanging=new java.util.HashSet<>(BlockEntityType.HANGING_SIGN.validBlocks);hanging.add(HANGING.get());hanging.add(WALL_HANGING.get());BlockEntityType.HANGING_SIGN.validBlocks=java.util.Set.copyOf(hanging);
         FireBlock fire=(FireBlock)Blocks.FIRE;
         for(RegistryObject<? extends Block> b:BLOCKS.getEntries()){
             if(!b.getId().getPath().contains("chestnut")||b==SAPLING)continue;

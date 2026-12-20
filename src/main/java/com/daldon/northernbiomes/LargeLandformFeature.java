@@ -743,6 +743,14 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
                 changed=true;
                 continue;
             }
+            if(dist>m.radius()*.39 && onShelf(m,x,z,dist)&&!openAlpineSite(m,x,z,2)
+                    && columnHash(Math.floorDiv(x,4),Math.floorDiv(z,4))%180==1 && columnHash(x,z+77)%3==0){
+                NordicCrop crop=switch((int)(columnHash(Math.floorDiv(x,4),Math.floorDiv(z,4)+137)%3)){
+                    case 0->NorthernBiomes.POTATO_CROP.get();case 1->NorthernBiomes.CARROT_CROP.get();default->NorthernBiomes.ONION_CROP.get();};
+                level.setBlock(b.below(),Blocks.DIRT.defaultBlockState(),2);
+                level.setBlock(b,crop.defaultBlockState().setValue(net.minecraft.world.level.block.CropBlock.AGE,7),2);
+                changed=true;continue;
+            }
             if(columnHash(x+187,z-53)%100<14 && dist>m.radius()*.25 && onShelf(m,x,z,dist)
                     && !openAlpineSite(m,x,z,0)&&!mainTrail(m,x,z,dist,1)&&!m.layout().path(x,z)){
                 level.setBlock(b,NorthernBiomes.GRASS.get().stateFor(level,b),2);
@@ -873,8 +881,9 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
                             level.setBlock(above.above(2),Blocks.LANTERN.defaultBlockState(),2);
                         }else{
                             Direction.Axis axis=Math.abs(z-m.z())>Math.abs(x-m.x())?Direction.Axis.X:Direction.Axis.Z;
-                            level.setBlock(cap,NorthernBiomes.TRACKED_SNOW.get().defaultBlockState()
-                                    .setValue(RotatedPillarBlock.AXIS,axis),2);
+                            boolean tracked=columnHash(x+381,z-87)%100<48+noise(x,z,5,0x537aL)*18;
+                            level.setBlock(cap,tracked?NorthernBiomes.TRACKED_SNOW.get().defaultBlockState()
+                                    .setValue(RotatedPillarBlock.AXIS,axis):Blocks.SNOW_BLOCK.defaultBlockState(),2);
                         }
                         path=true;changed=true;
                     }
@@ -923,7 +932,7 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
         BlockPos.MutableBlockPos pos=new BlockPos.MutableBlockPos();
         for(int depth=1;depth<=3;depth++)
             if(!level.getBlockState(pos.set(x,y-depth,z)).isSolidRender(level,pos))return false;
-        if(d<m.radius()*.32){
+        if(d<m.radius()*.32 || m.layout().path(x,z)){
             for(Direction dir:Direction.Plane.HORIZONTAL){
                 int a=x+dir.getStepX()*2,b=z+dir.getStepZ()*2;
                 if(mountainSurface(m,a,b,mountainDistance(m,a,b))<y-4)return false;
