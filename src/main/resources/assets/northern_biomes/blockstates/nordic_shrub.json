@@ -1,6 +1,40 @@
 {
   "variants": {
-    "": [
+    "frosted=false": [
+      {
+        "model": "northern_biomes:block/nordic_shrub",
+        "y": 0
+      },
+      {
+        "model": "northern_biomes:block/nordic_shrub",
+        "y": 90
+      },
+      {
+        "model": "northern_biomes:block/nordic_shrub",
+        "y": 180
+      },
+      {
+        "model": "northern_biomes:block/nordic_shrub",
+        "y": 270
+      },
+      {
+        "model": "northern_biomes:block/nordic_shrub_low",
+        "y": 0
+      },
+      {
+        "model": "northern_biomes:block/nordic_shrub_low",
+        "y": 90
+      },
+      {
+        "model": "northern_biomes:block/nordic_shrub_low",
+        "y": 180
+      },
+      {
+        "model": "northern_biomes:block/nordic_shrub_low",
+        "y": 270
+      }
+    ],
+    "frosted=true": [
       {
         "model": "northern_biomes:block/nordic_shrub",
         "y": 0

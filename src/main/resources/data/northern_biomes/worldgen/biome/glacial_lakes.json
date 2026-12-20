@@ -176,7 +176,14 @@
         "weight": 10
       }
     ],
-    "water_ambient": [],
+    "water_ambient": [
+      {
+        "type": "minecraft:salmon",
+        "minCount": 2,
+        "maxCount": 5,
+        "weight": 15
+      }
+    ],
     "water_creature": []
   },
   "temperature": -0.85,

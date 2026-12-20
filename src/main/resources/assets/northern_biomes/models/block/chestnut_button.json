@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/button",
+  "textures": {
+    "texture": "northern_biomes:block/chestnut_planks"
+  }
+}

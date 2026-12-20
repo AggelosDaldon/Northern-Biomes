@@ -30,7 +30,7 @@ import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConf
  * No biome-source or noise-generator replacement and no cross-chunk writes.
  */
 public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration> {
-    private static final int CELL=224;
+    private static final int CELL=384;
     private static final int[][] RING={{1,0},{1,1},{0,1},{-1,1},{-1,0},{-1,-1},{0,-1},{1,-1}};
     private record Plan(int x,int z,int radius,int apron,int y,int rise,boolean lake){}
     private static final class Cache {
@@ -70,7 +70,9 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
         int originX=cellX*CELL,originZ=cellZ*CELL,sea=ctx.chunkGenerator().getSeaLevel();
         var random=new Random(ctx.level().getSeed()^key(cellX,cellZ)^(lake?0x27b2c9e6L:0xa87ce8d1L));
         List<int[]> sites=new ArrayList<>();
-        for(int dx=56;dx<=168;dx+=22)for(int dz=56;dz<=168;dz+=22)sites.add(new int[]{originX+dx,originZ+dz});
+        int margin=lake?80:22,step=lake?18:22;
+        for(int dx=margin;dx<=CELL-margin;dx+=step)for(int dz=margin;dz<=CELL-margin;dz+=step)sites.add(new int[]{originX+dx,originZ+dz});
+        List<Plan> nearbyMountains=null;
         Collections.shuffle(sites,random);
         Plan best=null;int bestScore=Integer.MIN_VALUE;
         for(var site:sites){
@@ -80,10 +82,24 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
                     &&!target(sample(ctx,state,x,144,z),lake))continue;
             int center=height(ctx,state,x,z);
             if(center<sea-2||!target(sample(ctx,state,x,center,z),lake))continue;
-            int radius=lake?38:45;
-            int apron=lake?8:11;
+            int radius=lake?65:108;
+            int apron=lake?14:22;
             int edge=radius+apron;
-            if(x-originX<edge||z-originZ<edge||originX+CELL-x<edge||originZ+CELL-z<edge)continue;
+            if(lake&&(x-originX<edge||z-originZ<edge||originX+CELL-x<edge||originZ+CELL-z<edge))continue;
+            if(lake){
+                // Mountain plans never consult the lake map. This avoids cyclical cache
+                // dependencies and gives natural highlands priority over a nearby lake.
+                if(nearbyMountains==null){
+                    nearbyMountains=new ArrayList<>();
+                    for(int i=cellX-1;i<=cellX+1;i++)for(int k=cellZ-1;k<=cellZ+1;k++){
+                        Plan m=plan(ctx,i,k,false);if(m!=null)nearbyMountains.add(m);
+                    }
+                }
+                boolean overlap=false;
+                for(Plan m:nearbyMountains)
+                    if(Math.hypot(x-m.x(),z-m.z())<radius+apron+130){overlap=true;break;}
+                if(overlap)continue;
+            }
             int min=center,max=center,matching=1,plains=0,eligible=1;
             List<Integer> rims=new ArrayList<>();
             for(int[] d:RING){
@@ -96,10 +112,12 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
                 if(b.is(Biomes.SNOWY_PLAINS))plains++;
                 if(!ocean(b)&&(!lake||cold(b)&&!b.is(NorthernBiomes.NORDIC_MOUNTAINS)))eligible++;
             }
-            if(eligible<8||matching<(lake?2:3)||max-min>(lake?28:65)||min<sea-4)continue;
+            if(eligible<(lake?7:7)||matching<(lake?1:1)||max-min>(lake?42:110)||min<sea-7)continue;
             Collections.sort(rims);
-            int base=lake?Math.max(sea,Math.round((rims.get(3)+rims.get(4)+center)/3F)-2):Math.max(sea+2,(rims.get(3)+rims.get(4))/2);
-            int rise=lake?0:Math.min(38,Math.max(28,center-base+10));
+            int base=lake?Math.max(sea,Math.min(rims.get(2)-1,Math.round((rims.get(3)+rims.get(4)+center)/3F)-3)):Math.max(sea+2,(rims.get(3)+rims.get(4))/2);
+            int rise=lake?0:Math.min(76,Math.max(64,center-base+23));
+            if(!lake)rise=Math.min(rise,ctx.level().getMaxBuildHeight()-base-18);
+            if(!lake&&rise<45)continue;
             if(base+rise+8>=ctx.level().getMaxBuildHeight())continue;
             int score=matching*9+plains*3-(max-min);
             if(score>bestScore){bestScore=score;best=new Plan(x,z,radius,apron,base,rise,lake);}
@@ -136,25 +154,45 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
         if(!level.getLevel().dimension().equals(Level.OVERWORLD))return false;
         int x0=ctx.origin().getX()&~15,z0=ctx.origin().getZ()&~15;
         int cellX=Math.floorDiv(x0,CELL),cellZ=Math.floorDiv(z0,CELL);
-        Plan lake=plan(ctx,cellX,cellZ,true),mountain=plan(ctx,cellX,cellZ,false);
-        if(lake==null&&mountain==null)return false;
+        Plan lake=plan(ctx,cellX,cellZ,true);
+        List<Plan> mountains=new ArrayList<>();
+        for(int i=cellX-1;i<=cellX+1;i++)for(int k=cellZ-1;k<=cellZ+1;k++){
+            // Mountains can cross a plan-cell border; every chunk uses the shared profile.
+            if(x0+16<i*CELL-154||x0>(i+1)*CELL+154||z0+16<k*CELL-154||z0>(k+1)*CELL+154)continue;
+            Plan m=plan(ctx,i,k,false);
+            if(m!=null&&Math.hypot(Math.max(0,Math.abs(x0+8-m.x())-8),Math.max(0,Math.abs(z0+8-m.z())-8))<=154)mountains.add(m);
+        }
+        if(lake==null&&mountains.isEmpty())return false;
         boolean changed=false;
         List<BlockPos> trees=new ArrayList<>();
         for(int x=x0;x<x0+16;x++)for(int z=z0;z<z0+16;z++){
             double dl=lake==null?Double.MAX_VALUE:Math.hypot(x-lake.x(),z-lake.z());
-            double dm=mountain==null?Double.MAX_VALUE:Math.hypot(x-mountain.x(),z-mountain.z());
+            Plan mountain=null;double dm=Double.MAX_VALUE;double bestHeight=Double.NEGATIVE_INFINITY;
+            for(Plan m:mountains){
+                double d=mountainDistance(m,x,z);
+                if(d>m.radius()+m.apron())continue;
+                double h=m.y()+m.rise()*profile(1-d/m.radius())-Math.max(0,d-m.radius())*1.6;
+                if(h>bestHeight){mountain=m;dm=d;bestHeight=h;}
+            }
             if(lake!=null&&dl<=lake.radius()+lake.apron()){
                 if(shapeLake(level,lake,x,z,dl)){changed=true;
                     if(dl>=lake.radius()+3&&dl<=lake.radius()+5&&Math.floorMod(x,7)==0&&Math.floorMod(z,7)==0)trees.add(top(level,x,z).above());
                 }
             }else if(mountain!=null&&dm<=mountain.radius()+mountain.apron()){
-                if(shapeMountain(level,mountain,x,z,dm))changed=true;
+                if(shapeMountain(level,mountain,x,z,dm)){
+                    changed=true;
+                    // Plant on the broad ledges, never the exposed summit or the steep ramps.
+                    if(onShelf(mountain,dm)&&Math.floorMod(x,9)==0&&Math.floorMod(z,9)==0
+                            &&Math.floorMod(x*17+z*13+mountain.x(),7)<3
+                            &&Math.floorMod(x,16)>=3&&Math.floorMod(x,16)<=12&&Math.floorMod(z,16)>=3&&Math.floorMod(z,16)<=12)
+                        trees.add(top(level,x,z).above());
+                }
             }
         }
         // Trees are planted from chunk-local shore positions, after this chunk's surface is shaped.
         for(BlockPos b:trees){
             if(ctx.random().nextInt(4)==0)continue;
-            new NordicTreeFeature(false).place(new FeaturePlaceContext<>(Optional.empty(),level,ctx.chunkGenerator(),ctx.random(),b,NoneFeatureConfiguration.INSTANCE));
+            new MixedNordicTreeFeature(false).place(new FeaturePlaceContext<>(Optional.empty(),level,ctx.chunkGenerator(),ctx.random(),b,NoneFeatureConfiguration.INSTANCE));
         }
         return changed;
     }
@@ -168,13 +206,27 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
     private static boolean shapeLake(WorldGenLevel level,Plan p,int x,int z,double d){
         int actual=top(level,x,z).getY(),water=p.y();
         if(d<=p.radius()){
-            int depth=Math.max(2,Math.min(8,(int)Math.ceil(8*(1-d/p.radius()))));
+            int depth=Math.max(3,Math.min(15,(int)Math.ceil(3+12*(1-Math.pow(d/p.radius(),1.7)))));
             int bed=water-depth;
             if(!safeColumn(level,x,z,Math.min(bed-1,actual),Math.max(actual,water)))return false;
             for(int y=actual;y>water;y--)set(level,x,y,z,Blocks.AIR.defaultBlockState());
-            for(int y=Math.min(actual+1,bed-1);y<=bed;y++)set(level,x,y,z,Blocks.CLAY.defaultBlockState());
+            long detail=columnHash(x,z);
+            BlockState sediment=(detail%7==0?Blocks.SAND:detail%3==0?Blocks.GRAVEL:Blocks.CLAY).defaultBlockState();
+            for(int y=Math.min(actual+1,bed-1);y<=bed;y++)set(level,x,y,z,y==bed?sediment:Blocks.CLAY.defaultBlockState());
             for(int y=bed+1;y<water;y++)set(level,x,y,z,Blocks.WATER.defaultBlockState());
             set(level,x,water,z,(d>p.radius()-2?Blocks.PACKED_ICE:Blocks.ICE).defaultBlockState());
+            // Clustered freshwater vegetation; all plants are in submerged source water.
+            if(depth>=4&&detail%100<18&&(Math.sin(x*.17)+Math.cos(z*.13)>-.45)){
+                BlockPos plant=new BlockPos(x,bed+1,z);
+                if(detail%5==0&&depth>=5&&Blocks.TALL_SEAGRASS.defaultBlockState().canSurvive(level,plant))
+                    net.minecraft.world.level.block.DoublePlantBlock.placeAt(level,Blocks.TALL_SEAGRASS.defaultBlockState(),plant,2);
+                else if(Blocks.SEAGRASS.defaultBlockState().canSurvive(level,plant))level.setBlock(plant,Blocks.SEAGRASS.defaultBlockState(),2);
+            }
+            // Initial fish for a newly generated lake; normal biome spawning also replenishes salmon.
+            if(depth>=5&&detail%997==0){
+                var salmon=net.minecraft.world.entity.EntityType.SALMON.create(level.getLevel());
+                if(salmon!=null){salmon.moveTo(x+.5,water-2,z+.5,0,0);level.addFreshEntity(salmon);}
+            }
             return true;
         }
         int target=d<=p.radius()+2?water+1:Math.max(water+1,blend(water+1,actual,(d-p.radius()-2)/(p.apron()-2)));
@@ -183,15 +235,48 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
         for(int y=Math.min(actual+1,water-2);y<target;y++)set(level,x,y,z,Blocks.DIRT.defaultBlockState());
         set(level,x,target,z,Blocks.SNOW_BLOCK.defaultBlockState());return true;
     }
+    private static long columnHash(int x,int z){
+        long h=x*341873128712L+z*132897987541L;
+        h^=h>>>33;h*=0xff51afd7ed558ccdL;h^=h>>>33;
+        return h&Long.MAX_VALUE;
+    }
+    private static double mountainDistance(Plan p,int x,int z){
+        double dx=x-p.x(),dz=z-p.z(),angle=Math.atan2(dz,dx);
+        double phase=(columnHash(p.x(),p.z())%628)/100.0;
+        // Irregular elliptical shoulders and a secondary ridge; no perfectly circular cone.
+        double stretch=1+.09*Math.cos(2*angle+phase)+.055*Math.cos(3*angle-phase)+.025*Math.cos(5*angle+phase);
+        return Math.hypot(dx,dz)/stretch;
+    }
+    // Radial profile (outer foot -> lower shelf -> upper shelf -> summit).
+    // Long shallow ramps alternate with wide, mostly flat forest benches.
+    private static final double[] STAGES={0,.25,.38,.61,.72,.92,1};
+    private static final double[] RISES={0,.30,.30,.64,.64,.94,1};
+    private static double profile(double t){
+        t=Math.max(0,Math.min(1,t));
+        for(int i=1;i<STAGES.length;i++)if(t<=STAGES[i]){
+            double u=(t-STAGES[i-1])/(STAGES[i]-STAGES[i-1]);
+            return RISES[i-1]+u*(RISES[i]-RISES[i-1]);
+        }
+        return 1;
+    }
+    private static boolean onShelf(Plan p,double d){
+        double t=1-d/p.radius();
+        return t>.27&&t<.36||t>.63&&t<.70;
+    }
     private static boolean shapeMountain(WorldGenLevel level,Plan p,int x,int z,double d){
         int actual=top(level,x,z).getY();
-        // Rounded trails in every direction: a rise of at most 38 over 45 horizontal blocks.
-        int target=d<=p.radius()?p.y()+(int)Math.floor(p.rise()*(1-d/p.radius())):
+        double t=1-d/p.radius();
+        int target=d<=p.radius()?p.y()+(int)Math.floor(p.rise()*profile(t)):
                 blend(p.y(),actual,(d-p.radius())/p.apron());
         int from=Math.min(actual,target)-1,to=Math.max(actual,target);
         if(!safeColumn(level,x,z,from,to))return false;
         for(int y=actual;y>target;y--)set(level,x,y,z,Blocks.AIR.defaultBlockState());
         for(int y=actual+1;y<target;y++)set(level,x,y,z,Blocks.STONE.defaultBlockState());
-        set(level,x,target,z,Blocks.SNOW_BLOCK.defaultBlockState());return true;
+        // Rocky and icy upper slopes, continuous snow-covered benches for walking/building.
+        double rock=Math.sin(x*.14)+Math.cos(z*.19)+.55*Math.sin((x+z)*.27);
+        BlockState cap=Blocks.SNOW_BLOCK.defaultBlockState();
+        if(t>.75&&rock>1.0)cap=(rock>1.65?Blocks.PACKED_ICE:Blocks.STONE).defaultBlockState();
+        else if(t>.08&&!onShelf(p,d)&&rock>1.75)cap=Blocks.STONE.defaultBlockState();
+        set(level,x,target,z,cap);return true;
     }
 }

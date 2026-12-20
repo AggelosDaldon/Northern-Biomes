@@ -29,7 +29,7 @@ public final class NordicOpenLandFeature extends Feature<NoneFeatureConfiguratio
             if(!level.ensureCanWrite(p)||!level.getBiome(p).is(biome.unwrapKey().orElseThrow())||!level.isEmptyBlock(p))continue;
             var ground=level.getBlockState(p.below());
             if(!(ground.is(BlockTags.DIRT)||ground.is(Blocks.SNOW_BLOCK)))continue;
-            BlockState plant=NorthernBiomes.GRASS.get().defaultBlockState();
+            BlockState plant=NorthernBiomes.GRASS.get().stateFor(level,p);
             int roll=random.nextInt(100);
             if(meadow&&roll<18){
                 plant=(roll<6?Blocks.OXEYE_DAISY:roll<12?Blocks.CORNFLOWER:Blocks.AZURE_BLUET).defaultBlockState();

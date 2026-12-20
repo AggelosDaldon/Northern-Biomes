@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
-    "northern_biomes:nordic_spruce_fence_gate"
+    "northern_biomes:nordic_spruce_fence_gate",
+    "northern_biomes:chestnut_fence_gate"
   ]
 }

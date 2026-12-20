@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "northern_biomes:block/chestnut_planks"
+  }
+}

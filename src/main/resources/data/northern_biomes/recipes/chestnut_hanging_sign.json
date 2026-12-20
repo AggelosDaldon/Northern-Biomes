@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "C C",
+    "LLL",
+    "LLL"
+  ],
+  "key": {
+    "C": {
+      "item": "minecraft:chain"
+    },
+    "L": {
+      "item": "northern_biomes:stripped_chestnut_log"
+    }
+  },
+  "result": {
+    "item": "northern_biomes:chestnut_hanging_sign",
+    "count": 6
+  }
+}

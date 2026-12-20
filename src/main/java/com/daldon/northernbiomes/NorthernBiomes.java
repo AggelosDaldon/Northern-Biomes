@@ -59,8 +59,8 @@ public final class NorthernBiomes {
     public static final BlockSetType SET = BlockSetType.register(new BlockSetType(ID + ":nordic_spruce"));
     public static final WoodType WOOD_TYPE = WoodType.register(new WoodType(ID + ":nordic_spruce", SET));
 
-    private static BlockBehaviour.Properties props(Block block) { return BlockBehaviour.Properties.copy(block); }
-    private static <T extends Block> RegistryObject<T> block(String name, Supplier<T> factory) {
+    static BlockBehaviour.Properties props(Block block) { return BlockBehaviour.Properties.copy(block); }
+    static <T extends Block> RegistryObject<T> block(String name, Supplier<T> factory) {
         RegistryObject<T> block = BLOCKS.register(name, factory);
         ITEMS.register(name, () -> new BlockItem(block.get(), new Item.Properties()));
         return block;
@@ -70,7 +70,7 @@ public final class NorthernBiomes {
     public static final RegistryObject<Block> NEEDLE_SOIL = block("needle_soil", () -> new Block(props(Blocks.COARSE_DIRT)));
     public static final RegistryObject<RotatedPillarBlock> STRIPPED_LOG = block("stripped_nordic_spruce_log", () -> new RotatedPillarBlock(props(Blocks.STRIPPED_SPRUCE_LOG)));
     public static final RegistryObject<RotatedPillarBlock> STRIPPED_WOOD = block("stripped_nordic_spruce_wood", () -> new RotatedPillarBlock(props(Blocks.STRIPPED_SPRUCE_WOOD)));
-    private static class NordicLog extends RotatedPillarBlock {
+    static class NordicLog extends RotatedPillarBlock {
         private final Supplier<? extends Block> stripped;
         NordicLog(Block base, Supplier<? extends Block> stripped) { super(props(base)); this.stripped = stripped; }
         @Override public BlockState getToolModifiedState(BlockState state, UseOnContext context, net.minecraftforge.common.ToolAction action, boolean simulate) {
@@ -107,6 +107,9 @@ public final class NorthernBiomes {
     public static final RegistryObject<EntityType<NordicBoat.WithChest>> CHEST_BOAT_ENTITY = ENTITIES.register("nordic_spruce_chest_boat", () -> EntityType.Builder.<NordicBoat.WithChest>of(NordicBoat.WithChest::new, MobCategory.MISC).sized(1.375F, 0.5625F).clientTrackingRange(10).build(id("nordic_spruce_chest_boat").toString()));
     public static final RegistryObject<Item> BOAT = ITEMS.register("nordic_spruce_boat", () -> new NordicBoat.Placer(false));
     public static final RegistryObject<Item> CHEST_BOAT = ITEMS.register("nordic_spruce_chest_boat", () -> new NordicBoat.Placer(true));
+    public static final RegistryObject<Feature<?>> CHESTNUT_TREE = FEATURES.register("chestnut_tree", ChestnutTreeFeature::new);
+    public static final RegistryObject<Feature<?>> MIXED_SMALL = FEATURES.register("mixed_nordic_small", () -> new MixedNordicTreeFeature(false));
+    public static final RegistryObject<Feature<?>> MIXED_GIANT = FEATURES.register("mixed_nordic_giant", () -> new MixedNordicTreeFeature(true));
     public static final RegistryObject<Feature<?>> UNDERGROWTH = FEATURES.register("nordic_undergrowth", NordicUndergrowthFeature::new);
     public static final RegistryObject<Feature<?>> TREE = FEATURES.register("nordic_spruce_tree", () -> new NordicTreeFeature(true));
     public static final RegistryObject<Feature<?>> SMALL_TREE = FEATURES.register("nordic_spruce_small", () -> new NordicTreeFeature(false));
@@ -129,7 +132,7 @@ public final class NorthernBiomes {
     public static final RegistryObject<Feature<?>> GLACIAL_LAKE = FEATURES.register("glacial_lake", GlacialLakeFeature::new);
     public static final RegistryObject<Feature<?>> LARGE_LANDFORMS = FEATURES.register("large_landforms", LargeLandformFeature::new);
     public static final RegistryObject<Feature<?>> WILD_CROPS=FEATURES.register("nordic_wild_crops", NordicCropPatchFeature::new);
-    private static ResourceKey<ConfiguredFeature<?, ?>> treeKey(String name) { return ResourceKey.create(Registries.CONFIGURED_FEATURE, id(name)); }
+    static ResourceKey<ConfiguredFeature<?, ?>> treeKey(String name) { return ResourceKey.create(Registries.CONFIGURED_FEATURE, id(name)); }
 
     static final RegistryObject<CreativeModeTab> TAB = TABS.register("northern_biomes", () -> CreativeModeTab.builder()
         .title(net.minecraft.network.chat.Component.translatable("itemGroup.northern_biomes"))
@@ -139,6 +142,7 @@ public final class NorthernBiomes {
 
     public NorthernBiomes() {
         IEventBus bus = FMLJavaModLoadingContext.get().getModEventBus();
+        ChestnutWood.init();
         BLOCKS.register(bus); ITEMS.register(bus); FEATURES.register(bus); ENTITIES.register(bus); TABS.register(bus);
         bus.addListener(this::setup);
         bus.addListener(this::spawns);
@@ -152,6 +156,10 @@ public final class NorthernBiomes {
         allowFrostedSpawn(event,EntityType.FOX);
         allowFrostedSpawn(event,EntityType.RABBIT);
         allowFrostedSpawn(event,EntityType.POLAR_BEAR);
+        event.register(EntityType.SALMON,(type,level,reason,pos,random)->level.getBiome(pos).is(GLACIAL_LAKES)
+            &&level.getFluidState(pos).is(net.minecraft.tags.FluidTags.WATER)
+            &&level.getFluidState(pos.below()).is(net.minecraft.tags.FluidTags.WATER)
+            &&level.getFluidState(pos.above()).is(net.minecraft.tags.FluidTags.WATER),SpawnPlacementRegisterEvent.Operation.OR);
     }
     private static <T extends Animal> void allowFrostedSpawn(SpawnPlacementRegisterEvent event,EntityType<T> type){
         // OR with the vanilla predicate, without affecting spawn rules in unrelated biomes.
@@ -173,7 +181,9 @@ public final class NorthernBiomes {
             signs.add(SIGN.get()); signs.add(WALL_SIGN.get()); BlockEntityType.SIGN.validBlocks = java.util.Set.copyOf(signs);
             var hanging = new java.util.HashSet<>(BlockEntityType.HANGING_SIGN.validBlocks);
             hanging.add(HANGING_SIGN.get()); hanging.add(WALL_HANGING_SIGN.get()); BlockEntityType.HANGING_SIGN.validBlocks = java.util.Set.copyOf(hanging);
+            ChestnutWood.setup();
             for (RegistryObject<? extends Block> b : BLOCKS.getEntries()) {
+                if(b.getId().getPath().contains("chestnut"))continue;
                 int encouragement = b == LEAVES ? 30 : b == LOG || b == WOOD || b == STRIPPED_LOG || b == STRIPPED_WOOD ? 5 : 5;
                 int flammability = b == LEAVES ? 60 : b == LOG || b == WOOD || b == STRIPPED_LOG || b == STRIPPED_WOOD ? 5 : 20;
                 if (b != SAPLING && b != GRASS && b != SHRUB && b != NORDIC_LOAM && b != NEEDLE_SOIL && b != POTATO_CROP && b != CARROT_CROP && b != ONION_CROP) ((FireBlock) Blocks.FIRE).setFlammable(b.get(), encouragement, flammability);

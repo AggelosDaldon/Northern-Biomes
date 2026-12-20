@@ -1,6 +1,6 @@
 {
   "variants": {
-    "": [
+    "frosted=false": [
       {
         "model": "northern_biomes:block/nordic_grass",
         "weight": 5
@@ -11,6 +11,20 @@
       },
       {
         "model": "northern_biomes:block/nordic_grass_short",
+        "weight": 2
+      }
+    ],
+    "frosted=true": [
+      {
+        "model": "northern_biomes:block/nordic_grass_frosted",
+        "weight": 5
+      },
+      {
+        "model": "northern_biomes:block/nordic_grass_lush_frosted",
+        "weight": 3
+      },
+      {
+        "model": "northern_biomes:block/nordic_grass_short_frosted",
         "weight": 2
       }
     ]

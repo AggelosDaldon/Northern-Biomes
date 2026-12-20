@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "northern_biomes:block/chestnut_leaves_deep"
+  },
+  "render_type": "minecraft:cutout_mipped"
+}

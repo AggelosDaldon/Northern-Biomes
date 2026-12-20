@@ -1,0 +1,18 @@
+{
+  "variants": {
+    "": [
+      {
+        "model": "northern_biomes:block/chestnut_leaves",
+        "weight": 5
+      },
+      {
+        "model": "northern_biomes:block/chestnut_leaves_deep",
+        "weight": 3
+      },
+      {
+        "model": "northern_biomes:block/chestnut_leaves_tips",
+        "weight": 2
+      }
+    ]
+  }
+}

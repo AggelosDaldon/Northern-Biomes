@@ -17,6 +17,23 @@
     "northern_biomes:nordic_spruce_sign",
     "northern_biomes:nordic_spruce_wall_sign",
     "northern_biomes:nordic_spruce_hanging_sign",
-    "northern_biomes:nordic_spruce_wall_hanging_sign"
+    "northern_biomes:nordic_spruce_wall_hanging_sign",
+    "northern_biomes:chestnut_log",
+    "northern_biomes:chestnut_wood",
+    "northern_biomes:stripped_chestnut_log",
+    "northern_biomes:stripped_chestnut_wood",
+    "northern_biomes:chestnut_planks",
+    "northern_biomes:chestnut_stairs",
+    "northern_biomes:chestnut_slab",
+    "northern_biomes:chestnut_fence",
+    "northern_biomes:chestnut_fence_gate",
+    "northern_biomes:chestnut_door",
+    "northern_biomes:chestnut_trapdoor",
+    "northern_biomes:chestnut_button",
+    "northern_biomes:chestnut_pressure_plate",
+    "northern_biomes:chestnut_sign",
+    "northern_biomes:chestnut_wall_sign",
+    "northern_biomes:chestnut_hanging_sign",
+    "northern_biomes:chestnut_wall_hanging_sign"
   ]
 }

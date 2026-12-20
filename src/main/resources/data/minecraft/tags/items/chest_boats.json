@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
-    "northern_biomes:nordic_spruce_chest_boat"
+    "northern_biomes:nordic_spruce_chest_boat",
+    "northern_biomes:chestnut_chest_boat"
   ]
 }

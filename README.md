@@ -96,3 +96,11 @@ Optional larger TerraBlender regions: set `overworld_region_size = 5` (range 2�
 - Snowy Plains is now explicitly preserved as a broad connector in cold dry/high-erosion climate slots. This encourages cold biomes to border Snowy Plains while retaining rivers, oceans, and the active generator. Exact adjacency is not guaranteed by climate placement.
 - Nordic Mountains uses cold highland climate slots and generates rounded snow-capped landforms with a gradual stepped interior grade (28–38 blocks of rise over 45 horizontal blocks, blended into existing terrain at the margins). Goats, wolves, rabbits and sheep inhabit the slopes.
 - Large landforms are deterministic across chunks; the base terrain generator remains in control outside selected landform footprints. Natural steep terrain or interrupted terrain/structure boundaries can still affect entrances. Generation is seed dependent and requires suitable climate and terrain. Existing generated chunks are not reshaped.
+
+## 0.11.0 — Alpine terraces & Chestnut
+
+- Deep Frozen Taiga has much rarer, smaller surface ice patches. Frozen Nordic Tundra uses widely spaced, terrain-recessed ponds instead of raised circular banks.
+- Glacier Lake now has a roughly 131-block diameter, deeper water, mixed sediment and submerged seagrass; salmon populate and naturally spawn in the glacier biome.
+- Nordic Mountains features asymmetric foothills, 217-block nominal mountain footprints, substantial elevation gain, two broad forest terraces, snow and rocky/icy higher slopes. Existing surrounding terrain is retained and blended.
+- Nordic Grass gains a frosted appearance on snow blocks. Chestnut has its own deciduous silhouette, saplings, logs, foliage, full building wood family, signs, boats and recipes. Natural Nordic tree placements occasionally select chestnut (~1 in 11 attempts); the Deep Frozen Taiga remains bare.
+- Worldgen changes affect new chunks only; terrain depends on the active generator and seed.

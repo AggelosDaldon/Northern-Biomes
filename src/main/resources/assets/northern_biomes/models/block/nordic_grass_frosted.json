@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cross",
+  "textures": {
+    "cross": "northern_biomes:block/nordic_grass_frosted"
+  },
+  "render_type": "minecraft:cutout"
+}

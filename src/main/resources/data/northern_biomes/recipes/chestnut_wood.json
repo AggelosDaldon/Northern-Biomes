@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "LL",
+    "LL"
+  ],
+  "key": {
+    "L": {
+      "item": "northern_biomes:chestnut_log"
+    }
+  },
+  "result": {
+    "item": "northern_biomes:chestnut_wood",
+    "count": 3
+  }
+}

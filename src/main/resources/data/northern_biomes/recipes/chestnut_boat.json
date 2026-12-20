@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "P P",
+    "PPP"
+  ],
+  "key": {
+    "P": {
+      "item": "northern_biomes:chestnut_planks"
+    }
+  },
+  "result": {
+    "item": "northern_biomes:chestnut_boat"
+  }
+}

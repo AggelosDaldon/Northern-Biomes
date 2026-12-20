@@ -41,7 +41,7 @@ public final class NordicUndergrowthFeature extends Feature<NoneFeatureConfigura
                 if(random.nextInt(5)==0&&level.ensureCanWrite(p.above())&&level.isEmptyBlock(p.above()))level.setBlock(p.above(),leaf,2);
                 continue;
             }
-            BlockState plant=frost||roll<78?NorthernBiomes.GRASS.get().defaultBlockState():roll<92?Blocks.FERN.defaultBlockState():Blocks.TALL_GRASS.defaultBlockState();
+            BlockState plant=frost||roll<78?NorthernBiomes.GRASS.get().stateFor(level,p):roll<92?Blocks.FERN.defaultBlockState():Blocks.TALL_GRASS.defaultBlockState();
             if(!plant.canSurvive(level,p))continue;
             if(plant.is(Blocks.TALL_GRASS)){
                 if(!level.ensureCanWrite(p.above())||!level.isEmptyBlock(p.above()))continue;

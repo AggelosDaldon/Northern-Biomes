@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    {
+      "tag": "northern_biomes:chestnut_logs"
+    }
+  ],
+  "result": {
+    "item": "northern_biomes:chestnut_planks",
+    "count": 4
+  }
+}

@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
-    "northern_biomes:nordic_spruce_stairs"
+    "northern_biomes:nordic_spruce_stairs",
+    "northern_biomes:chestnut_stairs"
   ]
 }

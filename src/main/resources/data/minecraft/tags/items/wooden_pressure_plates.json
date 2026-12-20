@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
-    "northern_biomes:nordic_spruce_pressure_plate"
+    "northern_biomes:nordic_spruce_pressure_plate",
+    "northern_biomes:chestnut_pressure_plate"
   ]
 }

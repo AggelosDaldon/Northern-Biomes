@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
-    "northern_biomes:nordic_spruce_trapdoor"
+    "northern_biomes:nordic_spruce_trapdoor",
+    "northern_biomes:chestnut_trapdoor"
   ]
 }

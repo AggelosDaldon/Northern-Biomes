@@ -47,14 +47,14 @@ public final class GlacialLakeFeature extends Feature<NoneFeatureConfiguration> 
         Holder<Biome> biome=level.getBiome(at.above());
         if(!eligible(biome)||biome.is(NorthernBiomes.GLACIAL_LAKES)||LargeLandformFeature.nearLargeLake(ctx,x0+8,z0+8,22))return false;
         boolean frozen=NorthernBiomes.frosted(biome);
-        boolean glacial=biome.is(NorthernBiomes.GLACIAL_LAKES);
-        int spacing=glacial?2:3;
+        boolean tundra=biome.is(NorthernBiomes.FROZEN_NORDIC_TUNDRA);
+        int spacing=tundra?8:frozen?5:3;
         long seed=level.getSeed();
         int chunkX=x0>>4,chunkZ=z0>>4;
         boolean grid=Math.floorMod(chunkX+(int)(seed&255),spacing)==0
                 &&Math.floorMod(chunkZ+(int)((seed>>>8)&255),spacing)==0;
-        if(!grid&&random.nextInt(glacial?4:12)!=0)return false;
-        int radius=grid?11+random.nextInt(4):8;
+        if(!grid&&(tundra||random.nextInt(frozen?40:12)!=0))return false;
+        int radius=tundra?7+random.nextInt(4):grid?11+random.nextInt(4):8;
         for(int attempt=0;attempt<(grid?4:2);attempt++){
             int cx=x0+6+random.nextInt(5),cz=z0+6+random.nextInt(5);
             for(int r=radius;r>=6;r-=2){
@@ -88,12 +88,15 @@ public final class GlacialLakeFeature extends Feature<NoneFeatureConfiguration> 
         if(matching<columns.size()*.68||wet>columns.size()*.15)return false;
         elevations.sort(Comparator.naturalOrder());
         int water=elevations.get(elevations.size()/2)-1;
+        int rimMin=columns.stream().filter(c->c.distance()>radius).mapToInt(c->c.surface().getY()).min().orElse(water+1);
+        // Never build a raised bowl or artificial retaining wall: excavate below the lowest bank.
+        water=Math.min(water,rimMin-1);
         if(water<level.getMinBuildHeight()+8||water+3>=level.getMaxBuildHeight())return false;
         // The circular shore is leveled with a two-block transition band. Do not
         // carve cliff faces, buildings, exposed caverns, other lakes or huge slopes.
         for(Column c:columns){
             int actual=c.surface().getY();int topY=target(c,water,radius);
-            if(actual-water>10||water-actual>6)return false;
+            if(actual-water>(frozen?6:9)||water-actual>1||c.distance()>radius&&topY>actual)return false;
             int bottom=c.distance()<=radius?bed(c.distance(),radius,water)-1:Math.min(actual,water-3);
             for(int y=Math.min(actual,bottom);y<=Math.max(actual,topY);y++){
                 BlockPos q=new BlockPos(c.surface().getX(),y,c.surface().getZ());
@@ -127,7 +130,7 @@ public final class GlacialLakeFeature extends Feature<NoneFeatureConfiguration> 
             }
         }
         // A loose asymmetric ring of real Nordic Spruce, 7–10 attempts, not a perfect fence.
-        var trees=new NordicTreeFeature(false);
+        var trees=new MixedNordicTreeFeature(false);
         int count=8+random.nextInt(3);double phase=random.nextDouble()*Math.PI*2;
         for(int i=0;i<count;i++){
             double angle=phase+Math.PI*2*i/count+(random.nextDouble()-.5)*.24;
@@ -144,7 +147,7 @@ public final class GlacialLakeFeature extends Feature<NoneFeatureConfiguration> 
         if(c.distance()<=radius)return water;
         // At the outer margin, gently blend into adjacent naturally sloped ground.
         if(c.distance()<=radius+1.05)return water+1;
-        return Math.max(water+1,Math.round((c.surface().getY()+water+1)*.5F));
+        return c.surface().getY();
     }
     private static int bed(double distance,int radius,int water){
         return water-(distance>radius-1.4?1:distance>radius*.55?2:3);

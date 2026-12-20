@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "P  ",
+    "PP ",
+    "PPP"
+  ],
+  "key": {
+    "P": {
+      "item": "northern_biomes:chestnut_planks"
+    }
+  },
+  "result": {
+    "item": "northern_biomes:chestnut_stairs",
+    "count": 4
+  }
+}
