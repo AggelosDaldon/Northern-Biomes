@@ -16,7 +16,7 @@ final class AlpineLayout {
         boolean shelf(int x,int z);
         boolean safeLand(int x,int z,int margin);
     }
-    record Trail(double height,double weight,boolean open,boolean clearing,double distance){ boolean track(){return !clearing&&distance<=1.65;} }
+    record Trail(double height,double weight,boolean open,boolean clearing){}
     record Cave(int floor,int roof,boolean chamber,boolean edge){}
     record Point(int x,int z,int y){}
     record Route(List<Point> points,int cx,int cz,int y,int radius,double score){}
@@ -118,7 +118,7 @@ final class AlpineLayout {
     }
     private static void put(Map<Long,Trail> map,int x,int z,Trail t){
         long k=key(x,z);Trail old=map.get(k);
-        if(old==null||t.weight()>old.weight()+.025||t.weight()==old.weight()&&t.distance()<old.distance()||t.clearing()&&t.weight()>=old.weight()-.025)map.put(k,t);
+        if(old==null||t.weight()>old.weight()+.025||t.clearing()&&t.weight()>=old.weight()-.025)map.put(k,t);
     }
     private static void stampTrail(Map<Long,Trail> map,Route route,Terrain terrain){
         List<Point> nodes=route.points();
@@ -134,7 +134,7 @@ final class AlpineLayout {
                 if(!terrain.safeLand(x,z,1))continue;
                 double w=1-smooth((d-width)/apron);
                 if(w<.02)continue;
-                put(map,x,z,new Trail(p.y(),w,d<=width+1,false,d));
+                put(map,x,z,new Trail(p.y(),w,d<=width+1,false));
             }
         }
     }
@@ -149,7 +149,7 @@ final class AlpineLayout {
             // Flat enough for cabins, with a soft irregular edge and a one-block ripple.
             double y=route.y()+Math.sin(dx*.16+dz*.11)*.38;
             double w=1-smooth((d-r)/apron);
-            put(map,x,z,new Trail(y,w,d<r-1,true,d));
+            put(map,x,z,new Trail(y,w,d<r-1,true));
         }
     }
     private static double height(Terrain t,Map<Long,Trail> trail,int x,int z){
@@ -166,7 +166,7 @@ final class AlpineLayout {
         }
         java.util.Collections.shuffle(sites,random);
         List<int[]> chosen=new ArrayList<>();
-        int desired=2;
+        int desired=1+random.nextInt(2);
         // Only horizontal mouths adjacent to a walkable shelf are permitted.
         for(int[] s:sites){
             if(chosen.size()>=desired)break;
@@ -192,7 +192,7 @@ final class AlpineLayout {
                 double chamberR=4.5+random.nextDouble()*1.8;
                 for(int f=0;f<=length&&ok;f++){
                     double bulge=Math.sin(clamp((f-5)/(double)(length-5))*Math.PI);
-                    double width=3.25+chamberR*bulge;
+                    double width=2.1+chamberR*bulge;
                     if(f>length-5)width*=Math.max(.38,(length-f+1)/6.0);
                     for(int cross=-(int)Math.ceil(width);cross<=(int)Math.ceil(width);cross++){
                         double a=Math.abs(cross)/width;
@@ -202,8 +202,8 @@ final class AlpineLayout {
                         Trail under=trails.get(key(xx,zz));
                         if(under!=null&&under.open()&&f>3){ok=false;break;}
                         int floor=y+(f>length/2?1:0)+(a>.90?1:0);
-                        int ceiling=floor+Math.max(3,rnd((5.7+1.6*bulge)*Math.sqrt(Math.max(.35,1-a*a))));
-                        if(f>=10&&height(terrain,trails,xx,zz)<ceiling+2){ok=false;break;}
+                        int ceiling=floor+Math.max(3,rnd((4.5+2.6*bulge)*Math.sqrt(Math.max(.35,1-a*a))));
+                        if(f>=7&&height(terrain,trails,xx,zz)<ceiling+2){ok=false;break;}
                         candidate.put(key(xx,zz),new Cave(floor,ceiling,f>=7,a>.76||f>=length-2));
                     }
                 }
