@@ -25,8 +25,8 @@ public final class NordicOpenLandFeature extends Feature<NoneFeatureConfiguratio
         for(int dx=-radius;dx<=radius;dx++)for(int dz=-radius;dz<=radius;dz++){
             double d=(dx*dx+dz*dz)/(double)(radius*radius);
             if(d>1||random.nextDouble()>(meadow?.72:frozen?.13:.34)*(1-d*.4))continue;
-            BlockPos p=level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,origin.offset(dx,0,dz));
-            if(!level.ensureCanWrite(p)||!level.getBiome(p).is(biome.unwrapKey().orElseThrow())||!level.isEmptyBlock(p))continue;
+            BlockPos p=LargeLandformFeature.plantingSurface(level,origin.offset(dx,0,dz));
+            if(!LargeLandformFeature.sameChunk(origin,p)||!level.ensureCanWrite(p)||!level.getBiome(p).is(biome.unwrapKey().orElseThrow())||!level.isEmptyBlock(p))continue;
             var ground=level.getBlockState(p.below());
             if(!(ground.is(BlockTags.DIRT)||ground.is(Blocks.SNOW_BLOCK)))continue;
             BlockState plant=NorthernBiomes.GRASS.get().stateFor(level,p);
@@ -39,13 +39,13 @@ public final class NordicOpenLandFeature extends Feature<NoneFeatureConfiguratio
         // Distinct, persistent leaf bushes instead of isolated floating leaf blocks.
         if(!meadow && random.nextInt(frozen?3:1)==0){
             int cx=origin.getX()+random.nextInt(7)-3,cz=origin.getZ()+random.nextInt(7)-3;
-            BlockPos center=level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,new BlockPos(cx,0,cz));
+            BlockPos center=LargeLandformFeature.plantingSurface(level,new BlockPos(cx,0,cz));
             BlockState leaves=NorthernBiomes.LEAVES.get().defaultBlockState().setValue(LeavesBlock.PERSISTENT,true);
             int spread=1+random.nextInt(2);
             for(int dx=-spread;dx<=spread;dx++)for(int dz=-spread;dz<=spread;dz++){
                 if(dx*dx+dz*dz>spread*spread||((dx!=0||dz!=0)&&random.nextInt(4)==0))continue;
-                BlockPos p=level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,center.offset(dx,0,dz));
-                if(!level.ensureCanWrite(p)||!level.getBiome(p).is(biome.unwrapKey().orElseThrow())
+                BlockPos p=LargeLandformFeature.plantingSurface(level,center.offset(dx,0,dz));
+                if(!LargeLandformFeature.sameChunk(origin,p)||!level.ensureCanWrite(p)||!level.getBiome(p).is(biome.unwrapKey().orElseThrow())
                         ||Math.abs(p.getY()-center.getY())>1||(!level.isEmptyBlock(p)&&!level.getBlockState(p).is(NorthernBiomes.GRASS.get())))continue;
                 var soil=level.getBlockState(p.below());
                 if(!soil.is(BlockTags.DIRT)&&!soil.is(Blocks.SNOW_BLOCK))continue;
@@ -56,14 +56,14 @@ public final class NordicOpenLandFeature extends Feature<NoneFeatureConfiguratio
         }
         // Low boulders: much rarer in the meadow and never large stone pillars.
         if(random.nextInt(frozen?6:meadow?180:60)==0){
-            BlockPos p=level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,origin);
+            BlockPos p=LargeLandformFeature.plantingSurface(level,origin);
             var ground=level.getBlockState(p.below());
             if(level.ensureCanWrite(p)&&NorthernBiomes.openLand(level.getBiome(p))&&level.isEmptyBlock(p)
                     &&(ground.is(BlockTags.DIRT)||ground.is(Blocks.SNOW_BLOCK))){
                 level.setBlock(p,(frozen?Blocks.STONE:Blocks.MOSSY_COBBLESTONE).defaultBlockState(),2);
                 for(var dir:net.minecraft.core.Direction.Plane.HORIZONTAL){
                     BlockPos q=p.relative(dir);
-                    if(random.nextBoolean()&&level.ensureCanWrite(q)&&level.getBiome(q).is(biome.unwrapKey().orElseThrow())
+                    if(random.nextBoolean()&&LargeLandformFeature.sameChunk(origin,q)&&level.ensureCanWrite(q)&&level.getBiome(q).is(biome.unwrapKey().orElseThrow())
                             &&level.isEmptyBlock(q)&&level.getBlockState(q.below()).isSolidRender(level,q.below()))
                         level.setBlock(q,Blocks.COBBLESTONE.defaultBlockState(),2);
                 }

@@ -20,8 +20,8 @@ public final class NordicUndergrowthFeature extends Feature<NoneFeatureConfigura
         for(int x=-radius;x<=radius;x++)for(int z=-radius;z<=radius;z++){
             double d=Math.sqrt(x*x+z*z)/(double)radius;
             if(d>1.0||random.nextDouble()>(shrubPatch?.22:.48)*(1.12-d*.62))continue;
-            BlockPos p=level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,origin.offset(x,0,z));
-            if(!level.ensureCanWrite(p)||!level.getFluidState(p).isEmpty())continue;
+            BlockPos p=LargeLandformFeature.plantingSurface(level,origin.offset(x,0,z));
+            if(!LargeLandformFeature.sameChunk(origin,p)||!level.ensureCanWrite(p)||!level.getFluidState(p).isEmpty())continue;
             if(NorthernBiomes.barren(level.getBiome(p))||NorthernBiomes.openLand(level.getBiome(p)))continue;
             boolean frost=NorthernBiomes.frosted(level.getBiome(p));
             if(frost&&random.nextInt(3)!=0)continue;
@@ -36,7 +36,7 @@ public final class NordicUndergrowthFeature extends Feature<NoneFeatureConfigura
                 for(var dir:net.minecraft.core.Direction.Plane.HORIZONTAL){
                     if(random.nextInt(3)!=0)continue;
                     BlockPos q=p.relative(dir);
-                    if(level.ensureCanWrite(q)&&!NorthernBiomes.barren(level.getBiome(q))&&!NorthernBiomes.openLand(level.getBiome(q))&&ground(level.getBlockState(q.below()))&&level.getBlockState(q).canBeReplaced()&&level.getFluidState(q).isEmpty())level.setBlock(q,leaf,2);
+                    if(LargeLandformFeature.sameChunk(origin,q)&&level.ensureCanWrite(q)&&!NorthernBiomes.barren(level.getBiome(q))&&!NorthernBiomes.openLand(level.getBiome(q))&&ground(level.getBlockState(q.below()))&&level.getBlockState(q).canBeReplaced()&&level.getFluidState(q).isEmpty())level.setBlock(q,leaf,2);
                 }
                 if(random.nextInt(5)==0&&level.ensureCanWrite(p.above())&&level.isEmptyBlock(p.above()))level.setBlock(p.above(),leaf,2);
                 continue;

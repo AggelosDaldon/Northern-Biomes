@@ -108,6 +108,7 @@ public final class NorthernBiomes {
     public static final RegistryObject<Item> BOAT = ITEMS.register("nordic_spruce_boat", () -> new NordicBoat.Placer(false));
     public static final RegistryObject<Item> CHEST_BOAT = ITEMS.register("nordic_spruce_chest_boat", () -> new NordicBoat.Placer(true));
     public static final RegistryObject<Feature<?>> MEDIUM_TREE = FEATURES.register("nordic_spruce_medium", () -> new NordicTreeFeature(1));
+    public static final RegistryObject<Feature<?>> LANDFORM_CLEANUP = FEATURES.register("landform_cleanup", LandformCleanupFeature::new);
     public static final RegistryObject<Feature<?>> MOUNTAIN_FOREST = FEATURES.register("mountain_forest", MountainForestFeature::new);
     public static final RegistryObject<Feature<?>> CHESTNUT_TREE = FEATURES.register("chestnut_tree", ChestnutTreeFeature::new);
     public static final RegistryObject<Feature<?>> MIXED_SMALL = FEATURES.register("mixed_nordic_small", () -> new MixedNordicTreeFeature(false));

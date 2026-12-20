@@ -1,0 +1,8 @@
+{
+  "type": "forge:add_features",
+  "biomes": "#minecraft:is_overworld",
+  "features": [
+    "northern_biomes:landform_cleanup"
+  ],
+  "step": "top_layer_modification"
+}

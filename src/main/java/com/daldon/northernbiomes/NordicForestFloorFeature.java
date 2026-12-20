@@ -18,8 +18,8 @@ public final class NordicForestFloorFeature extends Feature<NoneFeatureConfigura
         BlockState ground = random.nextInt(3) == 0 ? NorthernBiomes.NORDIC_LOAM.get().defaultBlockState() : NorthernBiomes.NEEDLE_SOIL.get().defaultBlockState();
         for (int x=-radius; x<=radius; x++) for (int z=-radius; z<=radius; z++) {
             if (x*x + z*z > radius*radius + random.nextInt(4) || random.nextInt(4)==0) continue;
-            BlockPos pos = level.getHeightmapPos(Heightmap.Types.WORLD_SURFACE_WG, origin.offset(x,0,z)).below();
-            if (level.ensureCanWrite(pos) && (level.getBiome(pos).is(NorthernBiomes.NORDIC_TAIGA)||level.getBiome(pos).is(NorthernBiomes.GRAND_NORDIC_TAIGA)) && level.getBlockState(pos).is(Blocks.GRASS_BLOCK)) { level.setBlock(pos, ground, 2); changed=true; }
+            BlockPos pos = LargeLandformFeature.plantingSurface(level,origin.offset(x,0,z)).below();
+            if (LargeLandformFeature.sameChunk(origin,pos)&&level.ensureCanWrite(pos) && (level.getBiome(pos).is(NorthernBiomes.NORDIC_TAIGA)||level.getBiome(pos).is(NorthernBiomes.GRAND_NORDIC_TAIGA)) && level.getBlockState(pos).is(Blocks.GRASS_BLOCK)) { level.setBlock(pos, ground, 2); changed=true; }
         }
         return changed;
     }

@@ -21,7 +21,7 @@ public final class FrostedLandscapeFeature extends Feature<NoneFeatureConfigurat
         this.drifts=drifts;
     }
     private static BlockPos ground(WorldGenLevel level,int x,int z) {
-        return level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,new BlockPos(x,0,z)).below();
+        return LargeLandformFeature.plantingSurface(level,new BlockPos(x,0,z)).below();
     }
     private static boolean frost(WorldGenLevel level,BlockPos p) {
         return level.ensureCanWrite(p) && NorthernBiomes.frosted(level.getBiome(p.above()));
@@ -100,7 +100,7 @@ public final class FrostedLandscapeFeature extends Feature<NoneFeatureConfigurat
                 if(distance>1.0)continue;
                 BlockPos base=ground(level,cx+dx,cz+dz);
                 BlockPos p=base.above();
-                if(!frost(level,base)||Math.abs(base.getY()-center.getY())>1||!level.getBlockState(base).is(Blocks.SNOW_BLOCK))continue;
+                if((base.getX()>>4)!=(minX>>4)||(base.getZ()>>4)!=(minZ>>4)||!frost(level,base)||Math.abs(base.getY()-center.getY())>1||!level.getBlockState(base).is(Blocks.SNOW_BLOCK))continue;
                 if(!level.isEmptyBlock(p)&&!level.getBlockState(p).is(Blocks.SNOW))continue;
                 int layers=Math.max(2,Math.min(7,(int)(7*(1-distance))+random.nextInt(2)));
                 if(deeper&&distance<.28&&level.isEmptyBlock(p.above())&&level.ensureCanWrite(p.above())){

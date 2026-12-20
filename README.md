@@ -118,3 +118,10 @@ Optional larger TerraBlender regions: set `overworld_region_size = 5` (range 2â€
 - Retired the old small circular pond generator across every biome (its registry ID remains for compatibility). Glacier Lake retains its larger dedicated basin. Existing terrain does not change.
 - Increased cold region weighting, mapped cold shores and oceans to snowy/frozen counterparts, and widened temperate Nordic transition bands to help northern landscapes cluster together. TerraBlender, other mods and the seed still control the final adjacency.
 - All ten Nordic biomes support ordinary land wildlife including cows, pigs, chickens, sheep, rabbits, foxes, wolves, horses, donkeys, llamas and goats; polar bears are included in snowy Nordic biomes. Vanilla spawn caps and normal spawning checks remain in effect.
+
+## 0.14.0 â€” Alpine waters (experimental)
+
+- Wider asymmetric mountains (841-block nominal diameter) with broader climbing benches, a continuous underground stone core tied into natural terrain, and explicit post-shaping heightmap refresh.
+- Glacier Lakes have warped irregular shores, are cut down into dry terrain and reject existing river/ocean overlap; the mountain tarn also has an irregular shore. Shore trees are planted after terrain, in scattered groups. Unsupported surface vegetation is cleaned after decoration.
+- Experimental alpine meltwater channels run downhill from a higher shelf into suitable mountain tarns, with contained rock banks and natural water sources and drops. Their appearance depends on the seed and freezing conditions.
+- New chunks only. Back up existing worlds; this terrain revision changes lake and mountain footprints.
