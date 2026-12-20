@@ -173,6 +173,7 @@ tasks.named('processResources', ProcessResources).configure {
 tasks.named('jar', Jar).configure {
     manifest {
         attributes([
+                'MixinConfigs'            : 'northern_biomes.compat.json',
                 'Specification-Title'     : mod_id,
 
                 'Specification-Vendor'    : mod_authors,
