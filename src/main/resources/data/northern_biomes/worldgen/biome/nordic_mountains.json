@@ -134,12 +134,6 @@
         "weight": 5
       },
       {
-        "type": "minecraft:donkey",
-        "minCount": 2,
-        "maxCount": 3,
-        "weight": 2
-      },
-      {
         "type": "minecraft:polar_bear",
         "minCount": 1,
         "maxCount": 2,

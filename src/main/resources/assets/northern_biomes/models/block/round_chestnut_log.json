@@ -1,4 +1,5 @@
 {
+  "parent": "minecraft:block/block",
   "textures": {
     "side": "northern_biomes:block/chestnut_log",
     "end": "northern_biomes:block/chestnut_log_top",

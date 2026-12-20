@@ -214,6 +214,7 @@ public final class NorthernBiomes {
         // predicates and let the normal biome spawn lists/caps control population.
         event.register(type,(entity,level,reason,pos,random)->{
             var biome=level.getBiome(pos);
+            if(type.equals(EntityType.DONKEY)&&biome.is(NORDIC_MOUNTAINS))return false;
             if(!biome.unwrapKey().map(k->k.location().getNamespace().equals(ID)).orElse(false))return false;
             var ground=level.getBlockState(pos.below());
             boolean soil=ground.is(net.minecraft.tags.BlockTags.DIRT)||ground.is(Blocks.SNOW_BLOCK)

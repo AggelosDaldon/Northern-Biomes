@@ -26,7 +26,7 @@ public record Wildlife() implements BiomeModifier {
         modifiers.register("wildlife",()->CODEC);
         modifiers.register(bus);
         MinecraftForge.EVENT_BUS.addListener(net.minecraftforge.eventbus.api.EventPriority.LOWEST,Wildlife::snow);
-        MinecraftForge.EVENT_BUS.addListener(Wildlife::preventHostiles);
+        MinecraftForge.EVENT_BUS.addListener(Wildlife::preventMountainSpawns);
     }
     private static String animal(EntityType<?> type){
         var id=ForgeRegistries.ENTITY_TYPES.getKey(type);
@@ -50,8 +50,20 @@ public record Wildlife() implements BiomeModifier {
         if(level.getFluidState(pos).isEmpty()&&level.getRawBrightness(pos,0)>8&&level.isEmptyBlock(pos.above()))
             e.setResult(net.minecraftforge.eventbus.api.Event.Result.ALLOW);
     }
-    private static void preventHostiles(MobSpawnEvent.FinalizeSpawn e){
+    private static boolean donkey(EntityType<?> type){
+        if(type==EntityType.DONKEY)return true;
+        if(type.getCategory()!=MobCategory.CREATURE)return false;
+        var id=ForgeRegistries.ENTITY_TYPES.getKey(type);
+        return id!=null&&(id.getPath().equals("donkey")||id.getPath().endsWith("_donkey"));
+    }
+    private static void preventMountainSpawns(MobSpawnEvent.FinalizeSpawn e){
         var type=e.getEntity().getType();
+        var reason=e.getSpawnType();
+        if((reason==MobSpawnType.NATURAL||reason==MobSpawnType.CHUNK_GENERATION)&&donkey(type)){
+            if(e.getLevel().getBiome(e.getEntity().blockPosition()).is(NORDIC_MOUNTAINS))
+                e.setSpawnCancelled(true);
+            return;
+        }
         if(type.getCategory()!=MobCategory.MONSTER||e.getSpawnType()==MobSpawnType.COMMAND||e.getSpawnType()==MobSpawnType.SPAWN_EGG)return;
         var id=ForgeRegistries.ENTITY_TYPES.getKey(type);
         if(id!=null&&id.getNamespace().equals("minecraft")&&e.getLevel().getBiome(e.getEntity().blockPosition()).is(NORDIC_MOUNTAINS))
@@ -62,6 +74,7 @@ public record Wildlife() implements BiomeModifier {
         if(!biome.unwrapKey().map(k->k.location().getNamespace().equals(ID)).orElse(false))return;
         var spawns=builder.getMobSpawnSettings();
         if(phase==Phase.REMOVE&&biome.is(NORDIC_MOUNTAINS)){
+            spawns.getSpawner(MobCategory.CREATURE).removeIf(s->donkey(s.type));
             spawns.getSpawner(MobCategory.MONSTER).removeIf(s->"minecraft".equals(ForgeRegistries.ENTITY_TYPES.getKey(s.type).getNamespace()));
         }
         if(phase!=Phase.ADD)return;
