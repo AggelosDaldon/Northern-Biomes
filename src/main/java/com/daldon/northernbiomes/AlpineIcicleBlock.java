@@ -49,6 +49,12 @@ public final class AlpineIcicleBlock extends Block {
         s=s.cycle(HANGING);
         return s.canSurvive(ctx.getLevel(),ctx.getClickedPos())?s:null;
     }
+    @Override public net.minecraft.world.InteractionResult use(BlockState state,net.minecraft.world.level.Level level,BlockPos pos,
+            net.minecraft.world.entity.player.Player player,net.minecraft.world.InteractionHand hand,net.minecraft.world.phys.BlockHitResult hit){
+        if(!player.getItemInHand(hand).is(asItem())||player.isShiftKeyDown())return net.minecraft.world.InteractionResult.PASS;
+        if(!level.isClientSide)level.setBlock(pos,state.cycle(SIZE),3);
+        return net.minecraft.world.InteractionResult.sidedSuccess(level.isClientSide);
+    }
     @Override public boolean canSurvive(BlockState state,LevelReader level,BlockPos pos){
         Direction support=state.getValue(HANGING)?Direction.UP:Direction.DOWN;
         BlockPos at=pos.relative(support);

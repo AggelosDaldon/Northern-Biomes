@@ -1,16 +1,134 @@
 {
   "variants": {
-    "axis=x": {
-      "model": "northern_biomes:block/tracked_snow",
-      "y": 90
-    },
-    "axis=y": {
-      "model": "northern_biomes:block/tracked_snow",
-      "y": 0
-    },
-    "axis=z": {
-      "model": "northern_biomes:block/tracked_snow",
-      "y": 0
-    }
+    "": [
+      {
+        "model": "northern_biomes:block/tracked_snow",
+        "y": 0
+      },
+      {
+        "model": "northern_biomes:block/tracked_snow",
+        "y": 90
+      },
+      {
+        "model": "northern_biomes:block/tracked_snow",
+        "y": 180
+      },
+      {
+        "model": "northern_biomes:block/tracked_snow",
+        "y": 270
+      },
+      {
+        "model": "northern_biomes:block/tracked_snow_1",
+        "y": 0
+      },
+      {
+        "model": "northern_biomes:block/tracked_snow_1",
+        "y": 90
+      },
+      {
+        "model": "northern_biomes:block/tracked_snow_1",
+        "y": 180
+      },
+      {
+        "model": "northern_biomes:block/tracked_snow_1",
+        "y": 270
+      },
+      {
+        "model": "northern_biomes:block/tracked_snow_2",
+        "y": 0
+      },
+      {
+        "model": "northern_biomes:block/tracked_snow_2",
+        "y": 90
+      },
+      {
+        "model": "northern_biomes:block/tracked_snow_2",
+        "y": 180
+      },
+      {
+        "model": "northern_biomes:block/tracked_snow_2",
+        "y": 270
+      },
+      {
+        "model": "northern_biomes:block/tracked_snow_3",
+        "y": 0
+      },
+      {
+        "model": "northern_biomes:block/tracked_snow_3",
+        "y": 90
+      },
+      {
+        "model": "northern_biomes:block/tracked_snow_3",
+        "y": 180
+      },
+      {
+        "model": "northern_biomes:block/tracked_snow_3",
+        "y": 270
+      },
+      {
+        "model": "northern_biomes:block/tracked_snow_4",
+        "y": 0
+      },
+      {
+        "model": "northern_biomes:block/tracked_snow_4",
+        "y": 90
+      },
+      {
+        "model": "northern_biomes:block/tracked_snow_4",
+        "y": 180
+      },
+      {
+        "model": "northern_biomes:block/tracked_snow_4",
+        "y": 270
+      },
+      {
+        "model": "northern_biomes:block/tracked_snow_5",
+        "y": 0
+      },
+      {
+        "model": "northern_biomes:block/tracked_snow_5",
+        "y": 90
+      },
+      {
+        "model": "northern_biomes:block/tracked_snow_5",
+        "y": 180
+      },
+      {
+        "model": "northern_biomes:block/tracked_snow_5",
+        "y": 270
+      },
+      {
+        "model": "northern_biomes:block/tracked_snow_6",
+        "y": 0
+      },
+      {
+        "model": "northern_biomes:block/tracked_snow_6",
+        "y": 90
+      },
+      {
+        "model": "northern_biomes:block/tracked_snow_6",
+        "y": 180
+      },
+      {
+        "model": "northern_biomes:block/tracked_snow_6",
+        "y": 270
+      },
+      {
+        "model": "northern_biomes:block/tracked_snow_7",
+        "y": 0
+      },
+      {
+        "model": "northern_biomes:block/tracked_snow_7",
+        "y": 90
+      },
+      {
+        "model": "northern_biomes:block/tracked_snow_7",
+        "y": 180
+      },
+      {
+        "model": "northern_biomes:block/tracked_snow_7",
+        "y": 270
+      }
+    ]
   }
 }

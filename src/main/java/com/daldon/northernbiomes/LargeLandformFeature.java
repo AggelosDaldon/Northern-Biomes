@@ -711,14 +711,16 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
             double grove=noise(x,z,54,0x829eL)*.65+noise(x,z,25,0x49acL)*.35;
             if(bench&&wolfSite==null)wolfSite=b;
             // Deliberately leave some spacious bare benches for bases and paths.
-            double odds=bench?(grove>-.25?.88:.21):(t<.48&&grove>.15?.40:.11);
+            double odds=bench?(grove>-.30?.96:.29):(t<.48&&grove>.12?.47:.14);
             // Give the tarn a broad, walkable forest bench, with little irregular
             // open glades rather than a perfectly bare concentric ring.
             if(inTarn(m,x,z,36)){
                 double glade=noise(x,z,24,0x732fL)+.35*noise(x,z,12,0x623eL);
                 odds=glade<-.1?.06:.62;
             }
-            if(summit)odds=grove>-.32?.36:.10;
+            if(summit)odds=grove>-.32?.41:.12;
+            var ledge=m.layout().trail(x,z);
+            if(ledge!=null&&ledge.clearing()&&ledge.weight()>.88)odds=.97;
             if((h%1000)/1000.0>=odds)continue;
             // Small Nordic Taiga spruce and intermediate Grand spruces only.
             // Alternate eligible medium sites so two broad crowns do not collide.
@@ -727,11 +729,26 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
         }
         if(columnHash(x0,z0)%220==0&&fallenTree(ctx,mountains,protectedAreas,x0,z0))changed=true;
         for(int x=x0;x<x0+16;x++)for(int z=z0;z<z0+16;z++){
-            if(columnHash(x,z)%100>=64||AlpineStructureGuard.weight(protectedAreas,x,z)<.999)continue;
+            int drift=driftHeight(x,z);
+            if((drift==0&&columnHash(x,z)%100>=64)||AlpineStructureGuard.weight(protectedAreas,x,z)<.999)continue;
             BlockPos b=top(level,x,z).above();
             if(!level.getBlockState(b.below()).is(Blocks.SNOW_BLOCK)||!level.isEmptyBlock(b)||!level.ensureCanWrite(b))continue;
             Plan m=dominantMountain(mountains,x,z);
             if(m==null||mountainDistance(m,x,z)>m.radius()||inTarn(m,x,z,1)||m.stream().containsKey(key(x,z)))continue;
+            double dist=mountainDistance(m,x,z);
+            if(drift>0&&dist>m.radius()*.20&&dist<m.radius()*.91&&onShelf(m,x,z,dist)
+                    &&spiralPhase(m,x,z,dist)<.18&&!openAlpineSite(m,x,z,2)&&!inTarn(m,x,z,8)
+                    &&b.getY()+drift<level.getMaxBuildHeight()&&level.isEmptyBlock(b.above())&&level.isEmptyBlock(b.above(2))){
+                for(int n=0;n<drift;n++)level.setBlock(b.above(n),Blocks.SNOW_BLOCK.defaultBlockState(),2);
+                changed=true;
+                continue;
+            }
+            if(columnHash(x+187,z-53)%100<14 && dist>m.radius()*.25 && onShelf(m,x,z,dist)
+                    && !openAlpineSite(m,x,z,0)&&!mainTrail(m,x,z,dist,1)&&!m.layout().path(x,z)){
+                level.setBlock(b,NorthernBiomes.GRASS.get().stateFor(level,b),2);
+                changed=true;
+                continue;
+            }
             // Snow stays shallow on the climbable branch paths.
             int layers=openAlpineSite(m,x,z,0)?1:noise(x,z,22,0x5221L)>.45?2:1;
             level.setBlock(b,Blocks.SNOW.defaultBlockState().setValue(net.minecraft.world.level.block.SnowLayerBlock.LAYERS,layers),2);
@@ -752,8 +769,18 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
         return changed;
     }
     // Distance along the radial profile, in blocks, from the spiral shelf center.
+    // A jittered centre well inside each cell leaves snow-free gaps between drifts.
+    private static int driftHeight(int x,int z){
+        long h=columnHash(Math.floorDiv(x,32),Math.floorDiv(z,32));
+        if(h%100>=38)return 0;
+        double dx=Math.floorMod(x,32)-11-(h>>>8)%10;
+        double dz=Math.floorMod(z,32)-11-(h>>>16)%10;
+        double along=(h&1)==0?dx:dz,across=(h&1)==0?dz:dx;
+        double d=along*along/81+across*across/25;
+        return d>=1?0:(int)Math.ceil((1-d)*(2+(h>>>24)%2));
+    }
     private static double trailOffset(Plan m,int x,int z,double d){
-        return (spiralPhase(m,x,z,d)-.87)*m.radius()/2.05
+        return (spiralPhase(m,x,z,d)-.87)*m.radius()/2.05+53
                 +1.6*noise(x,z,39,0x4583L)+.6*noise(x,z,15,0x73L);
     }
     private static boolean mainTrail(Plan m,int x,int z,double d,int margin){
@@ -1387,19 +1414,9 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
             clearAbove(level,x,z,clear,water);
             for(int y=anchor;y<bed;y++)fillStone(level,x,y,z,Blocks.STONE.defaultBlockState());
             set(level,x,bed,z,(columnHash(x,z)%4==0?Blocks.GRAVEL:Blocks.STONE).defaultBlockState());
-            for(int y=bed+1;y<water;y++)set(level,x,y,z,Blocks.WATER.defaultBlockState());
-            // Flowing cores at drops; wide frozen stretches have ice over water.
-            long frost=columnHash(x,z);
-            boolean frozen=!stream.drop()||stream.distance()>3.5&&frost%5!=0;
-            set(level,x,water,z,(frozen?(frost%19==0?Blocks.PACKED_ICE:Blocks.ICE):Blocks.WATER).defaultBlockState());
-            // A source adjoining a lower channel naturally flows downhill.
-            for(var dir:net.minecraft.core.Direction.Plane.HORIZONTAL){
-                StreamCell next=p.stream().get(key(x+dir.getStepX(),z+dir.getStepZ()));
-                if(next!=null&&next.channel()&&next.water()<water){
-                    level.scheduleTick(new BlockPos(x,water,z),net.minecraft.world.level.material.Fluids.WATER,5);
-                    break;
-                }
-            }
+            // Freeze the full drop so lateral sources cannot flood the slope.
+            for(int y=bed+1;y<water;y++)set(level,x,y,z,(stream.drop()?Blocks.PACKED_ICE:Blocks.WATER).defaultBlockState());
+            set(level,x,water,z,(stream.drop()||columnHash(x,z)%19==0?Blocks.PACKED_ICE:Blocks.ICE).defaultBlockState());
             return true;
         }
         // A continuous rock core starts below the original base, not at a stale
@@ -1455,6 +1472,11 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
             if(!level.ensureCanWrite(pos)||b.hasBlockEntity()||b.getDestroySpeed(level,pos)<0)return;
         }
         long h=columnHash(x,z);
+        if(cave.prop()==-1){
+            for(int y=floor;y<=Math.min(ground,roof+2);y++)
+                set(level,x,y,z,((h+y)%6==0?Blocks.BLUE_ICE:Blocks.PACKED_ICE).defaultBlockState());
+            return;
+        }
         if(ground>=floor){
             BlockState base=(h%7==0?Blocks.BLUE_ICE:h%4==0?Blocks.STONE:Blocks.PACKED_ICE).defaultBlockState();
             set(level,x,floor,z,base);
@@ -1462,6 +1484,7 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
         for(int y=floor+1;y<=top;y++)set(level,x,y,z,Blocks.CAVE_AIR.defaultBlockState());
         boolean covered=ground>=roof+1;
         if(covered){
+            if(!cave.chamber()&&roof+1<=ground)set(level,x,roof+1,z,Blocks.PACKED_ICE.defaultBlockState());
             BlockState lining=(h%7==0?Blocks.BLUE_ICE:Blocks.PACKED_ICE).defaultBlockState();
             set(level,x,roof,z,lining);
             int room=roof-floor-1;
@@ -1474,8 +1497,7 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
                             chest.setLootTable(NorthernBiomes.id("chests/glacial_cave"),level.getSeed()^key(x,z));
                     }
                     case 2 -> level.setBlock(site,Blocks.SKELETON_SKULL.defaultBlockState(),2);
-                    case 3 -> level.setBlock(site,Blocks.BONE_BLOCK.defaultBlockState()
-                            .setValue(RotatedPillarBlock.AXIS,Direction.Axis.X),2);
+                    case 3 -> level.setBlock(site,NorthernBiomes.SKELETAL_REMAINS.get().defaultBlockState(),2);
                 }
                 return;
             }

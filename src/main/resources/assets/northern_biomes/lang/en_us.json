@@ -77,5 +77,6 @@
   "biome.northern_biomes.nordic_lake": "Nordic Lake",
   "biome.northern_biomes.frosted_nordic_meadow": "Frosted Nordic Meadow",
   "block.northern_biomes.ice_icicle": "Ice Icicle",
-  "block.northern_biomes.tracked_snow": "Tracked Snow"
+  "block.northern_biomes.tracked_snow": "Tracked Snow",
+  "block.northern_biomes.skeletal_remains": "Skeletal Remains"
 }
