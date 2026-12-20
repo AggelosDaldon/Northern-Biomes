@@ -1480,12 +1480,15 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
 
     static int locate(net.minecraft.commands.CommandSourceStack source,boolean cave){
         var at=source.getPosition();
-        AlpineLayout.Point nearest=null;
+        AlpineLayout.Point nearest=null,destination=null;
         double best=Double.POSITIVE_INFINITY;
         for(var m:cache(source.getLevel().getChunkSource().randomState()).detailedMountain.values()){
             for(var p:cave?m.layout().mouths():m.layout().heads()){
                 double distance=Math.hypot(at.x-p.x(),at.z-p.z());
-                if(distance<best){best=distance;nearest=p;}
+                if(distance<best){
+                    best=distance;nearest=p;
+                    if(!cave)destination=m.layout().destinations().get(m.layout().heads().indexOf(p));
+                }
             }
         }
         if(nearest==null){
@@ -1493,7 +1496,13 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
             return 0;
         }
         String tp="/tp @s "+(nearest.x()+0.5)+" "+(nearest.y()+1)+" "+(nearest.z()+0.5);
-        var msg=net.minecraft.network.chat.Component.literal((cave?"Planned ice cave":"Planned trailhead")+"  "+tp)
+        String label="Planned ice cave";
+        if(destination!=null){
+            int rise=destination.y()-nearest.y();
+            String type=rise<19?"Lookout":rise<26?"Settlement clearing":"High ridge";
+            label=type+" (+"+rise+") at "+destination.x()+" "+(destination.y()+1)+" "+destination.z()+" | Trailhead";
+        }
+        var msg=net.minecraft.network.chat.Component.literal(label+"  "+tp)
                 .withStyle(s->s.withClickEvent(new net.minecraft.network.chat.ClickEvent(net.minecraft.network.chat.ClickEvent.Action.SUGGEST_COMMAND,tp)));
         source.sendSuccess(()->msg,false);
         return 1;
