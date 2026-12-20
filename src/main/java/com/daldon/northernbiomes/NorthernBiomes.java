@@ -158,22 +158,29 @@ public final class NorthernBiomes {
         allowFrostedSpawn(event,EntityType.FOX);
         allowFrostedSpawn(event,EntityType.RABBIT);
         allowFrostedSpawn(event,EntityType.POLAR_BEAR);
-        event.register(EntityType.SALMON,(type,level,reason,pos,random)->level.getBiome(pos).is(GLACIAL_LAKES)
+        allowFrostedSpawn(event,EntityType.HORSE);
+        allowFrostedSpawn(event,EntityType.DONKEY);
+        allowFrostedSpawn(event,EntityType.LLAMA);
+        allowFrostedSpawn(event,EntityType.GOAT);
+        event.register(EntityType.SALMON,(type,level,reason,pos,random)->(level.getBiome(pos).is(GLACIAL_LAKES)||level.getBiome(pos).is(NORDIC_MOUNTAINS))
             &&level.getFluidState(pos).is(net.minecraft.tags.FluidTags.WATER)
             &&level.getFluidState(pos.below()).is(net.minecraft.tags.FluidTags.WATER)
             &&level.getFluidState(pos.above()).is(net.minecraft.tags.FluidTags.WATER),SpawnPlacementRegisterEvent.Operation.OR);
     }
     private static <T extends Animal> void allowFrostedSpawn(SpawnPlacementRegisterEvent event,EntityType<T> type){
-        // OR with the vanilla predicate, without affecting spawn rules in unrelated biomes.
-        // All of these vanilla ground animals retain their normal placement type and heightmap.
-        event.register(type,
-            (entity,level,reason,pos,random)->frosted(level.getBiome(pos))
-                && (level.getBlockState(pos.below()).is(Blocks.SNOW_BLOCK)
-                    || (type.equals(EntityType.WOLF) && level.getBiome(pos).is(NORDIC_MOUNTAINS) && (level.getBlockState(pos.below()).is(Blocks.STONE) || level.getBlockState(pos.below()).is(Blocks.GRAVEL) || level.getBlockState(pos.below()).is(net.minecraft.tags.BlockTags.DIRT)))
-                    || (type.equals(EntityType.POLAR_BEAR) && (level.getBlockState(pos.below()).is(Blocks.ICE) || level.getBlockState(pos.below()).is(Blocks.PACKED_ICE) || level.getBlockState(pos.below()).is(Blocks.BLUE_ICE))))
-                && level.getFluidState(pos).isEmpty()
-                && level.getRawBrightness(pos,0)>8,
-            SpawnPlacementRegisterEvent.Operation.OR);
+        // Include all Northern Biomes, not just taigas; retain the vanilla
+        // predicates and let the normal biome spawn lists/caps control population.
+        event.register(type,(entity,level,reason,pos,random)->{
+            var biome=level.getBiome(pos);
+            if(!biome.unwrapKey().map(k->k.location().getNamespace().equals(ID)).orElse(false))return false;
+            var ground=level.getBlockState(pos.below());
+            boolean soil=ground.is(net.minecraft.tags.BlockTags.DIRT)||ground.is(Blocks.SNOW_BLOCK)
+                ||ground.is(Blocks.SNOW)&&level.getBlockState(pos.below(2)).is(Blocks.SNOW_BLOCK);
+            boolean rock=(type.equals(EntityType.WOLF)||type.equals(EntityType.GOAT))&&
+                (ground.is(net.minecraft.tags.BlockTags.BASE_STONE_OVERWORLD)||ground.is(Blocks.GRAVEL));
+            boolean ice=type.equals(EntityType.POLAR_BEAR)&&(ground.is(Blocks.ICE)||ground.is(Blocks.PACKED_ICE)||ground.is(Blocks.BLUE_ICE));
+            return (soil||rock||ice)&&level.getFluidState(pos).isEmpty()&&level.getRawBrightness(pos,0)>8;
+        },SpawnPlacementRegisterEvent.Operation.OR);
     }
     private void setup(FMLCommonSetupEvent event) {
         event.enqueueWork(() -> {

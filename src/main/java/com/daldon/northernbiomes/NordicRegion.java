@@ -13,7 +13,7 @@ import java.util.function.Consumer;
 public final class NordicRegion extends Region {
     private final boolean arctic;
     public NordicRegion(boolean arctic){
-        super(NorthernBiomes.id(arctic?"northern_arctic":"northern_overworld"),RegionType.OVERWORLD,arctic?12:18);
+        super(NorthernBiomes.id(arctic?"northern_arctic":"northern_overworld"),RegionType.OVERWORLD,arctic?22:16);
         this.arctic=arctic;
     }
     private static double midpoint(Climate.Parameter p){return (p.min()+p.max())/20000.0;}
@@ -27,18 +27,25 @@ public final class NordicRegion extends Region {
         }
     }
     private ResourceKey<Biome> choose(Climate.ParameterPoint p,ResourceKey<Biome> original){
-        if(p.continentalness().max()<=-1100 || original==Biomes.RIVER || original==Biomes.FROZEN_RIVER
-                || original==Biomes.LUSH_CAVES || original==Biomes.DRIPSTONE_CAVES || original==Biomes.DEEP_DARK
-                || original==Biomes.BEACH || original==Biomes.SNOWY_BEACH || original==Biomes.STONY_SHORE
-                )
-            return null;
         double t=midpoint(p.temperature()),h=midpoint(p.humidity());
         boolean flat=p.erosion().min()>=500;
-        if(t<.2 && (original==Biomes.FROZEN_PEAKS||original==Biomes.JAGGED_PEAKS||original==Biomes.STONY_PEAKS
+        boolean chilly=t<-.15 || arctic&&t<.2;
+        if(original==Biomes.LUSH_CAVES||original==Biomes.DRIPSTONE_CAVES||original==Biomes.DEEP_DARK)return null;
+        if(original==Biomes.RIVER||original==Biomes.FROZEN_RIVER)return chilly?Biomes.FROZEN_RIVER:original;
+        if(original==Biomes.BEACH||original==Biomes.SNOWY_BEACH||original==Biomes.STONY_SHORE){
+            if(chilly)return Biomes.SNOWY_BEACH;
+            return null;
+        }
+        if(p.continentalness().max()<=-1100){
+            if(!chilly)return null;
+            boolean deep=original==Biomes.DEEP_OCEAN||original==Biomes.DEEP_COLD_OCEAN||original==Biomes.DEEP_FROZEN_OCEAN||original==Biomes.DEEP_LUKEWARM_OCEAN;
+            return deep?Biomes.DEEP_FROZEN_OCEAN:Biomes.FROZEN_OCEAN;
+        }
+        if(chilly && (original==Biomes.FROZEN_PEAKS||original==Biomes.JAGGED_PEAKS||original==Biomes.STONY_PEAKS
                 ||original==Biomes.SNOWY_SLOPES||original==Biomes.GROVE||original==Biomes.WINDSWEPT_HILLS
                 ||original==Biomes.WINDSWEPT_GRAVELLY_HILLS||original==Biomes.WINDSWEPT_FOREST))
             return NorthernBiomes.NORDIC_MOUNTAINS;
-        if(t<-.15){
+        if(chilly){
             // Preserve a broad Snowy Plains matrix in the coldest dry/flat slots.
             // Unlike replacing every snowy plains point, this leaves natural open connectors.
             if(h<-.35 || (p.erosion().min()>=5500&&h<.3))return Biomes.SNOWY_PLAINS;
@@ -51,13 +58,12 @@ public final class NordicRegion extends Region {
         if(t<.2){
             if(h>=.3)return NorthernBiomes.GRAND_NORDIC_TAIGA;
             if(h>=.1)return NorthernBiomes.NORDIC_TAIGA;
-            if(h>=-.1)return arctic?NorthernBiomes.NORDIC_TUNDRA:NorthernBiomes.NORDIC_MEADOW;
-            return flat||!arctic?NorthernBiomes.NORDIC_MEADOW:NorthernBiomes.NORDIC_TUNDRA;
+            if(h>=-.1)return flat?NorthernBiomes.NORDIC_MEADOW:NorthernBiomes.NORDIC_TUNDRA;
+            return h<-.35||!flat?NorthernBiomes.NORDIC_TUNDRA:NorthernBiomes.NORDIC_MEADOW;
         }
-        if(t<.55&&(original==Biomes.PLAINS||original==Biomes.SUNFLOWER_PLAINS||original==Biomes.MEADOW
-                ||original==Biomes.FOREST||original==Biomes.BIRCH_FOREST||original==Biomes.OLD_GROWTH_BIRCH_FOREST)){
+        if(t<.55){
             if(h>=.3)return NorthernBiomes.GRAND_NORDIC_TAIGA;
-            if(h>=.1&&arctic)return NorthernBiomes.NORDIC_TAIGA;
+            if(h>=.1)return NorthernBiomes.NORDIC_TAIGA;
             return NorthernBiomes.NORDIC_MEADOW;
         }
         return null;

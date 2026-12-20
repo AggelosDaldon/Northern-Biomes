@@ -22,9 +22,7 @@
     "foliage_color": 6322767
   },
   "features": [
-    [
-      "northern_biomes:glacial_lake"
-    ],
+    [],
     [
       "minecraft:lake_lava_underground",
       "minecraft:lake_lava_surface"
@@ -109,25 +107,25 @@
         "type": "minecraft:sheep",
         "maxCount": 4,
         "minCount": 4,
-        "weight": 8
+        "weight": 10
       },
       {
         "type": "minecraft:pig",
         "maxCount": 4,
         "minCount": 4,
-        "weight": 4
+        "weight": 8
       },
       {
         "type": "minecraft:chicken",
         "maxCount": 4,
         "minCount": 4,
-        "weight": 5
+        "weight": 7
       },
       {
         "type": "minecraft:cow",
         "maxCount": 4,
         "minCount": 4,
-        "weight": 5
+        "weight": 8
       },
       {
         "type": "minecraft:wolf",
@@ -139,13 +137,37 @@
         "type": "minecraft:rabbit",
         "maxCount": 3,
         "minCount": 2,
-        "weight": 7
+        "weight": 10
       },
       {
         "type": "minecraft:fox",
         "maxCount": 4,
         "minCount": 2,
         "weight": 8
+      },
+      {
+        "type": "minecraft:horse",
+        "minCount": 2,
+        "maxCount": 4,
+        "weight": 3
+      },
+      {
+        "type": "minecraft:donkey",
+        "minCount": 2,
+        "maxCount": 3,
+        "weight": 2
+      },
+      {
+        "type": "minecraft:llama",
+        "minCount": 2,
+        "maxCount": 3,
+        "weight": 2
+      },
+      {
+        "type": "minecraft:goat",
+        "minCount": 2,
+        "maxCount": 4,
+        "weight": 3
       }
     ],
     "misc": [],

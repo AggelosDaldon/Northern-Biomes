@@ -111,3 +111,10 @@ Optional larger TerraBlender regions: set `overworld_region_size = 5` (range 2�
 - Frozen Nordic Tundra no longer generates the mod's small ringed ponds, including placements originating just outside the biome. Small frozen ponds elsewhere no longer receive planted tree rings; the large Glacier Lake keeps its forested shores.
 - Grand forests occasionally replace a giant spruce with an intermediate 25–32-block conifer; normal taigas have shorter, rarer chestnuts. Chestnut logs/leaves use recolored built-in textures at runtime, preserving the vanilla pixel-art style.
 - All existing registry IDs remain intact. Terrain changes require new chunks and depend on the world generator.
+
+## 0.13.0 — Nordic alpine massifs
+
+- Much wider (~701-block nominal diameter) asymmetric alpine massifs with multiple elongated ridgelines, a broad, progressively ascending spiral terrace, dense spruce groves and open clearings. Natural-looking snow blocks and layers sit over a dirt horizon, with occasional mixed-stone outcrops. Suitable lower slopes can contain a small submerged alpine lake integrated into the shelf. Terrain remains seed-dependent, including the final size, lake suitability and uninterrupted walking routes.
+- Retired the old small circular pond generator across every biome (its registry ID remains for compatibility). Glacier Lake retains its larger dedicated basin. Existing terrain does not change.
+- Increased cold region weighting, mapped cold shores and oceans to snowy/frozen counterparts, and widened temperate Nordic transition bands to help northern landscapes cluster together. TerraBlender, other mods and the seed still control the final adjacency.
+- All ten Nordic biomes support ordinary land wildlife including cows, pigs, chickens, sheep, rabbits, foxes, wolves, horses, donkeys, llamas and goats; polar bears are included in snowy Nordic biomes. Vanilla spawn caps and normal spawning checks remain in effect.
