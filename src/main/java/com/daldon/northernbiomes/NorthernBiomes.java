@@ -69,6 +69,7 @@ public final class NorthernBiomes {
     }
 
     public static final RegistryObject<Block> NORDIC_LOAM = block("nordic_loam", () -> new Block(props(Blocks.COARSE_DIRT)));
+    public static final RegistryObject<RotatedPillarBlock> TRACKED_SNOW = block("tracked_snow", () -> new RotatedPillarBlock(props(Blocks.SNOW_BLOCK)));
     public static final RegistryObject<Block> NEEDLE_SOIL = block("needle_soil", () -> new Block(props(Blocks.COARSE_DIRT)));
     public static final RegistryObject<RotatedPillarBlock> STRIPPED_LOG = block("stripped_nordic_spruce_log", () -> new RotatedPillarBlock(props(Blocks.STRIPPED_SPRUCE_LOG)));
     public static final RegistryObject<RotatedPillarBlock> STRIPPED_WOOD = block("stripped_nordic_spruce_wood", () -> new RotatedPillarBlock(props(Blocks.STRIPPED_SPRUCE_WOOD)));
@@ -225,7 +226,7 @@ public final class NorthernBiomes {
                 if(b.getId().getPath().contains("chestnut")||b==ICE_ICICLE)continue;
                 int encouragement = (b == LEAVES || b == FROZEN_LEAVES) ? 30 : b == LOG || b == WOOD || b == STRIPPED_LOG || b == STRIPPED_WOOD ? 5 : 5;
                 int flammability = (b == LEAVES || b == FROZEN_LEAVES) ? 60 : b == LOG || b == WOOD || b == STRIPPED_LOG || b == STRIPPED_WOOD ? 5 : 20;
-                if (b != SAPLING && b != FROZEN_SAPLING && b != GRASS && b != SHRUB && b != NORDIC_LOAM && b != NEEDLE_SOIL && b != POTATO_CROP && b != CARROT_CROP && b != ONION_CROP) ((FireBlock) Blocks.FIRE).setFlammable(b.get(), encouragement, flammability);
+                if (b != SAPLING && b != FROZEN_SAPLING && b != GRASS && b != SHRUB && b != NORDIC_LOAM && b != TRACKED_SNOW && b != NEEDLE_SOIL && b != POTATO_CROP && b != CARROT_CROP && b != ONION_CROP) ((FireBlock) Blocks.FIRE).setFlammable(b.get(), encouragement, flammability);
             }
         });
     }

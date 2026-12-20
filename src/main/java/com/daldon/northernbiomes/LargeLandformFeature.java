@@ -753,8 +753,8 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
     }
     // Distance along the radial profile, in blocks, from the spiral shelf center.
     private static double trailOffset(Plan m,int x,int z,double d){
-        return (spiralPhase(m,x,z,d)-.46)*m.radius()/2.45
-                +4*noise(x,z,39,0x4583L)+1.4*noise(x,z,15,0x73L);
+        return (spiralPhase(m,x,z,d)-.87)*m.radius()/2.05
+                +1.6*noise(x,z,39,0x4583L)+.6*noise(x,z,15,0x73L);
     }
     private static boolean mainTrail(Plan m,int x,int z,double d,int margin){
         return d>m.radius()*.145 && d<m.radius()*.93
@@ -845,9 +845,9 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
                             level.setBlock(above.above(),Blocks.SPRUCE_FENCE.defaultBlockState(),2);
                             level.setBlock(above.above(2),Blocks.LANTERN.defaultBlockState(),2);
                         }else{
-                            long h=columnHash(x,z)%16;
-                            var surfaceBlock=h<11?Blocks.DIRT_PATH:h<14?Blocks.GRAVEL:h==14?Blocks.COARSE_DIRT:Blocks.ANDESITE;
-                            level.setBlock(cap,surfaceBlock.defaultBlockState(),2);
+                            Direction.Axis axis=Math.abs(z-m.z())>Math.abs(x-m.x())?Direction.Axis.X:Direction.Axis.Z;
+                            level.setBlock(cap,NorthernBiomes.TRACKED_SNOW.get().defaultBlockState()
+                                    .setValue(RotatedPillarBlock.AXIS,axis),2);
                         }
                         path=true;changed=true;
                     }
@@ -1091,26 +1091,26 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
         return Math.hypot(dx,dz)/stretch;
     }
     private static double clamp(double t){return Math.max(0,Math.min(1,t));}
-    // One broad rising spiral with three turns. The phase is periodic across
+    // One broad rising spiral with broad shelves. The phase is periodic across
     // atan2's seam: the shelf never jumps by a full storey at the seam.
     private static double spiralPhase(Plan p,int x,int z,double d){
         double t=1-d/p.radius();
         double angle=Math.atan2(z-p.z(),x-p.x())/(Math.PI*2);
-        double phase=2.45*t-angle+(columnHash(p.x(),p.z())%1000)/1000.0;
+        double phase=2.05*t-angle+(columnHash(p.x(),p.z())%1000)/1000.0;
         return phase-Math.floor(phase);
     }
     private static double terraceCurve(double q){
-        if(q<.105)return .43*q/.105;
-        if(q<.875)return .43;
-        return .43+.57*(q-.875)/.125;
+        if(q<.085)return .43*q/.085;
+        if(q<.905)return .43;
+        return .43+.57*(q-.905)/.095;
     }
     private static double benchWeight(double q){
-        return smooth(clamp((q-.09)/.055))*smooth(clamp((.90-q)/.055));
+        return smooth(clamp((q-.07)/.04))*smooth(clamp((.92-q)/.04));
     }
     private static boolean onShelf(Plan p,int x,int z,double d){
         double t=1-d/p.radius(),q=spiralPhase(p,x,z,d);
         var trail=p.layout().trail(x,z);
-        return (trail!=null&&trail.weight()>.70)||t>.065&&t<.86&&q>.12&&q<.865;
+        return (trail!=null&&trail.weight()>.70)||t>.065&&t<.86&&q>.10&&q<.905;
     }
     private static double crest(Plan p,int x,int z,double t){
         double phase=(columnHash(p.x(),p.z())%628)/100.0;
@@ -1120,7 +1120,7 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
             double offset=p.radius()*(i==0?.12:i==1?.22:.18);
             double dx=x-p.x()-Math.cos(a)*offset,dz=z-p.z()-Math.sin(a)*offset;
             double along=dx*Math.cos(a)+dz*Math.sin(a),across=-dx*Math.sin(a)+dz*Math.cos(a);
-            double length=p.radius()*.23,width=p.radius()*(i==1?.085:.115);
+            double length=p.radius()*.23,width=p.radius()*(i==1?.105:.115);
             double ridge=(i==0?30:i==1?34:27)*Math.exp(-along*along/(length*length)-across*across/(width*width));
             best=Math.max(best,ridge);
         }
@@ -1129,12 +1129,12 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
     private static double mountainHeight(Plan p,int x,int z,double d){
         double t=clamp(1-d/p.radius()),q=spiralPhase(p,x,z,d);
         double fade=smooth(clamp(t/.08))*smooth(clamp((1-t)/.14));
-        double profile=t+fade*(terraceCurve(q)-q)/2.45;
+        double profile=t+fade*(terraceCurve(q)-q)/2.05;
         double bench=benchWeight(q)*fade;
         double rough=noise(x,z,100,0x72d9L)*9+noise(x,z,36,0x268bL)*4.3;
         double fine=noise(x,z,14,0x7f31L);
         double edge=smooth(clamp(t*10));
-        return p.y()+p.rise()*profile+edge*(rough*(1-.79*bench)+fine*(1.15-.8*bench))
+        return p.y()+p.rise()*profile+edge*(rough*(1-.94*bench)+fine*(1.15-1.02*bench))
                 +crest(p,x,z,t)*(1-.83*bench);
     }
     private static double tarnDistance(Plan p,int x,int z){
@@ -1437,7 +1437,7 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
         return true;
     }
 
-    /** Carve small side-entry caves into rock only after generating the massif.
+    /** Carve side-entry caves into rock only after generating the massif.
      * Each chunk gets the same immutable cave plan and writes its own columns. */
     private static void carveAlpineCave(WorldGenLevel level,Plan m,int x,int z){
         AlpineLayout.Cave cave=m.layout().cave(x,z);
@@ -1465,6 +1465,20 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
             BlockState lining=(h%7==0?Blocks.BLUE_ICE:Blocks.PACKED_ICE).defaultBlockState();
             set(level,x,roof,z,lining);
             int room=roof-floor-1;
+            if(cave.prop()!=0){
+                BlockPos site=new BlockPos(x,floor+1,z);
+                switch(cave.prop()){
+                    case 1 -> {
+                        level.setBlock(site,Blocks.CHEST.defaultBlockState(),2);
+                        if(level.getBlockEntity(site) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity chest)
+                            chest.setLootTable(NorthernBiomes.id("chests/glacial_cave"),level.getSeed()^key(x,z));
+                    }
+                    case 2 -> level.setBlock(site,Blocks.SKELETON_SKULL.defaultBlockState(),2);
+                    case 3 -> level.setBlock(site,Blocks.BONE_BLOCK.defaultBlockState()
+                            .setValue(RotatedPillarBlock.AXIS,Direction.Axis.X),2);
+                }
+                return;
+            }
             if(cave.chamber()&&(h%100<21||cave.edge()&&h%100<35)){
                 int length=Math.min(Math.max(1,room-3),1+(int)((h>>>11)%3));
                 for(int i=0;i<length;i++){

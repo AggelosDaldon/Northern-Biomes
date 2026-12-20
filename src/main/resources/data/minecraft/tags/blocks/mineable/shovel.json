@@ -2,6 +2,7 @@
   "replace": false,
   "values": [
     "northern_biomes:nordic_loam",
-    "northern_biomes:needle_soil"
+    "northern_biomes:needle_soil",
+    "northern_biomes:tracked_snow"
   ]
 }

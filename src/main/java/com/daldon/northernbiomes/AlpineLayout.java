@@ -20,9 +20,9 @@ final class AlpineLayout {
         default double offset(int x,int z){return 0;}
     }
     record Trail(double height,double weight,boolean open,boolean clearing){}
-    record Cave(int floor,int roof,boolean chamber,boolean edge){}
+    record Cave(int floor,int roof,boolean chamber,boolean edge,int prop){}
     record Point(int x,int z,int y){}
-    record Route(List<Point> points,int cx,int cz,int y,int radius,double score){}
+    record Route(List<Point> points,int cx,int cz,int y,int radius){}
     record Layout(Map<Long,Trail> trails,Map<Long,Cave> caves,int branches,int caveCount,List<Point> heads,List<Point> mouths,Set<Long> paths,Set<Long> posts,List<Point> destinations){
         static final Layout EMPTY=new Layout(Map.of(),Map.of(),0,0,List.of(),List.of(),Set.of(),Set.of(),List.of());
         boolean path(int x,int z){return paths.contains(key(x,z));}
@@ -47,79 +47,57 @@ final class AlpineLayout {
         // Separate destinations around the mountain. Each is a usable,
         // fairly spacious base site joined to the main spiral by a gentle spur.
         double phase=random.nextDouble()*Math.PI*2;
-        for(int sector=0;sector<7;sector++){
+        int sectors=4+random.nextInt(2);
+        for(int sector=0;sector<sectors;sector++){
             Route best=null;
-            // Start on the actual spiral. Fan out along the contour to a
-            // raised shoulder overlooking the lower side of the shelf.
             int kind=sector%3;
-            int riseGoal=kind==0?14:kind==1?21:28;
-            for(int attempt=0;attempt<360;attempt++){
-                double a=phase+sector*Math.PI*2/7+(random.nextDouble()-.5)*.92;
-                double r=radius*(.24+random.nextDouble()*.57);
+            // Follow the inner contour. Positive offsets enter the wall.
+            for(int attempt=0;attempt<125;attempt++){
+                double a=phase+(sector+random.nextDouble()-.5)*Math.PI*2/sectors;
+                double r=radius*(.29+random.nextDouble()*.52);
                 int sx=cx+rnd(Math.cos(a)*r),sz=cz+rnd(Math.sin(a)*r);
-                if(!terrain.safeLand(sx,sz,16))continue;
-                double offset=terrain.offset(sx,sz);
-                if(Math.abs(offset)>44)continue;
-                // Snap radially to the center line without changing the shelf.
-                for(int k=0;k<4&&Math.abs(offset)>1.4;k++){
-                    r+=offset;
-                    sx=cx+rnd(Math.cos(a)*r);sz=cz+rnd(Math.sin(a)*r);
-                    offset=terrain.offset(sx,sz);
-                }
-                if(Math.abs(offset)>1.9||!terrain.shelf(sx,sz)||!terrain.safeLand(sx,sz,16)||trails.containsKey(key(sx,sz)))continue;
-                double turn=a+(random.nextBoolean()?1:-1)*(1.72+random.nextDouble()*.79);
-                int length=65+kind*15+random.nextInt(26);
-                int ex=sx+rnd(Math.cos(turn)*length),ez=sz+rnd(Math.sin(turn)*length);
-                int clearingRadius=(kind==0?11:kind==1?21:15)+random.nextInt(4);
-                if(!terrain.safeLand(ex,ez,clearingRadius+24))continue;
-                double targetOffset=terrain.offset(ex,ez);
-                if(targetOffset<clearingRadius+25||targetOffset>79)continue;
-                boolean tooClose=false;
-                for(Route old:accepted)if(Math.hypot(old.cx()-ex,old.cz()-ez)<old.radius()+clearingRadius+50){tooClose=true;break;}
-                if(tooClose)continue;
-                double start=terrain.height(sx,sz);
-                double end=terrain.height(ex,ez);
-                int ey=rnd(start)+riseGoal+random.nextInt(5)-2;
-                if(ey-end<4||ey-end>29||ey-rnd(start)>(length-clearingRadius-5)*.37)continue;
-                double padMin=end,padMax=end;
-                for(int k=0;k<12;k++){
-                    double aa=k*Math.PI/6;
-                    double h=terrain.height(ex+rnd(Math.cos(aa)*clearingRadius),ez+rnd(Math.sin(aa)*clearingRadius));
-                    padMin=Math.min(padMin,h);padMax=Math.max(padMax,h);
-                }
-                if(ey-padMin>32||padMax-ey>12)continue;
-                double angle=Math.atan2(ez-sz,ex-sx),ux=-Math.sin(angle),uz=Math.cos(angle);
-                double amp=3+random.nextDouble()*4,turnPhase=random.nextDouble()*Math.PI*2;
+                if(Math.abs(terrain.offset(sx,sz))>24)continue;
+                int length=80+kind*12+random.nextInt(17);
+                int pad=11+kind*2+random.nextInt(3);
+                double sweep=(random.nextBoolean()?1:-1)*length/r;
+                int rise=13+kind*6+random.nextInt(4);
                 List<Point> nodes=new ArrayList<>();
-                double worst=0,roughness=0;boolean valid=true;
-                int prevY=rnd(start);
-                int steps=Math.max(2,rnd(Math.hypot(ex-sx,ez-sz)*1.45));
-                for(int i=0;i<=steps;i++){
-                    double t=i/(double)steps;
-                    double wave=Math.sin(t*Math.PI)*(Math.sin(t*2.7*Math.PI+turnPhase)*amp);
-                    int x=rnd(mix(sx,ex,t)+ux*wave),z=rnd(mix(sz,ez,t)+uz*wave);
-                    if(!nodes.isEmpty()&&nodes.get(nodes.size()-1).x()==x&&nodes.get(nodes.size()-1).z()==z)continue;
-                    if(!terrain.safeLand(x,z,9)){valid=false;break;}
-                    Trail prior=trails.get(key(x,z));
-                    if(prior!=null&&i>8){valid=false;break;}
-                    double arrival=Math.max(.35,1-(clearingRadius+4)/Math.hypot(ex-sx,ez-sz));
-                    double climb=clamp(t/arrival);
-                    double h=mix(start,ey,climb);
-                    // Reach the same elevation before entering the flat clearing.
-                    h=mix(h,mix(start,ey,smooth(climb)),.22);
-                    double orig=terrain.height(x,z);
-                    double error=Math.abs(h-orig);
-                    worst=Math.max(worst,error);roughness+=error;
-                    if(error>31||i>steps*.45&&terrain.offset(x,z)<9){valid=false;break;}
-                    int y=rnd(h);
-                    if(Math.abs(y-prevY)>1){valid=false;break;}
-                    prevY=y;nodes.add(new Point(x,z,y));
+                int start=0;
+                for(int i=0;i<=length;i++){
+                    double t=i/(double)length,angle=a+sweep*t;
+                    double u=Math.cos(angle),v=Math.sin(angle);
+                    double climb=clamp(i/(double)(length-pad-6));
+                    double target=8*smooth(t/.25)+.43*rise*climb;
+                    int x=0,z=0;
+                    for(int k=0;k<6;k++){
+                        x=cx+rnd(u*r);z=cz+rnd(v*r);
+                        double error=terrain.offset(x,z)-target;
+                        if(Math.abs(error)<1.1||Math.abs(error)>32)break;
+                        r+=error;
+                    }
+                    if(Math.abs(terrain.offset(x,z)-target)>2||!terrain.safeLand(x,z,8)||trails.containsKey(key(x,z)))break;
+                    if(i==0){
+                        if(!terrain.shelf(x,z))break;
+                        start=rnd(terrain.height(x,z));
+                    }
+                    int y=start+rnd(rise*climb);
+                    if(Math.abs(terrain.height(x,z)-y)>16)break;
+                    if(!nodes.isEmpty()){
+                        Point prev=nodes.get(nodes.size()-1);
+                        int gap=Math.max(Math.abs(prev.x()-x),Math.abs(prev.z()-z));
+                        if(gap>5)break;
+                        if(gap==0)continue;
+                        for(int k=1;k<gap;k++)nodes.add(new Point(rnd(mix(prev.x(),x,k/(double)gap)),rnd(mix(prev.z(),z,k/(double)gap)),prev.y()));
+                    }
+                    nodes.add(new Point(x,z,y));
+                    if(i==length && terrain.safeLand(x,z,pad+12)
+                            && terrain.height(x-rnd(u*(pad+4)),z-rnd(v*(pad+4)))>=y+3){
+                        boolean separate=true;
+                        for(Route old:accepted)if(Math.hypot(old.cx()-x,old.cz()-z)<old.radius()+pad+55)separate=false;
+                        if(separate)best=new Route(List.copyOf(nodes),x,z,y,pad);
+                    }
                 }
-                if(!valid||nodes.size()<24)continue;
-                // Smaller cut/fill and gentler destinations are preferred.
-                double score=worst*1.1+roughness/nodes.size()*1.8+(padMax-padMin)*.45;
-                if(best==null||score<best.score())best=new Route(List.copyOf(nodes),ex,ez,ey,clearingRadius,score);
-                if(attempt>=140)break;
+                if(best!=null)break;
             }
             if(best!=null){
                 accepted.add(best);
@@ -196,7 +174,7 @@ final class AlpineLayout {
         for(int i=0;i<nodes.size();i++){
             Point p=nodes.get(i);
             double width=2.55+.45*Math.sin(i*.27);
-            double apron=17;
+            double apron=6;
             int edge=(int)Math.ceil(width+apron);
             for(int dx=-edge;dx<=edge;dx++)for(int dz=-edge;dz<=edge;dz++){
                 double d=Math.hypot(dx,dz);
@@ -212,7 +190,7 @@ final class AlpineLayout {
         }
     }
     private static void stampClearing(Map<Long,Trail> map,Route route,Terrain terrain){
-        int r=route.radius(),apron=24;
+        int r=route.radius(),apron=11;
         for(int dx=-r-apron;dx<=r+apron;dx++)for(int dz=-r-apron;dz<=r+apron;dz++){
             double a=Math.atan2(dz,dx);
             double d=Math.hypot(dx,dz)/(1+.09*Math.sin(3*a+route.cx()*.013)+.07*Math.cos(5*a+route.cz()*.023));
@@ -261,11 +239,11 @@ final class AlpineLayout {
                 // Find an immediate cliff rise and enough rock cover deeper in.
                 if(height(terrain,trails,x+dx*8,z+dz*8)<y+6||height(terrain,trails,x+dx*18,z+dz*18)<y+10)continue;
                 Map<Long,Cave> candidate=new HashMap<>();boolean ok=true;
-                int length=20+random.nextInt(7);
-                double chamberR=4.5+random.nextDouble()*1.8;
+                int length=30+random.nextInt(8);
+                double chamberR=6.2+random.nextDouble()*1.8;
                 for(int f=0;f<=length&&ok;f++){
                     double bulge=Math.sin(clamp((f-5)/(double)(length-5))*Math.PI);
-                    double width=2.1+chamberR*bulge;
+                    double width=4.2+chamberR*bulge;
                     if(f>length-5)width*=Math.max(.38,(length-f+1)/6.0);
                     for(int cross=-(int)Math.ceil(width);cross<=(int)Math.ceil(width);cross++){
                         double a=Math.abs(cross)/width;
@@ -275,9 +253,11 @@ final class AlpineLayout {
                         Trail under=trails.get(key(xx,zz));
                         if(under!=null&&under.open()&&f>3){ok=false;break;}
                         int floor=y+(f>length/2?1:0)+(a>.90?1:0);
-                        int ceiling=floor+Math.max(3,rnd((4.5+2.6*bulge)*Math.sqrt(Math.max(.35,1-a*a))));
-                        if(f>=7&&height(terrain,trails,xx,zz)<ceiling+2){ok=false;break;}
-                        candidate.put(key(xx,zz),new Cave(floor,ceiling,f>=7,a>.76||f>=length-2));
+                        int ceiling=floor+Math.max(3,rnd((7+3.5*bulge)*Math.sqrt(Math.max(.35,1-a*a))));
+                        if(f>=12&&height(terrain,trails,xx,zz)<ceiling+2){ok=false;break;}
+                        int prop=f==length-6&&cross==0?1:f==length-8&&cross==2?2:
+                                (f==length-8&&cross==3||f==length-10&&cross==-3)?3:0;
+                        candidate.put(key(xx,zz),new Cave(floor,ceiling,f>=12,a>.76||f>=length-2,prop));
                     }
                 }
                 if(!ok||candidate.size()<80)continue;

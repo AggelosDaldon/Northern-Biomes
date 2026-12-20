@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "axis=x": {
+      "model": "northern_biomes:block/tracked_snow",
+      "y": 90
+    },
+    "axis=y": {
+      "model": "northern_biomes:block/tracked_snow",
+      "y": 0
+    },
+    "axis=z": {
+      "model": "northern_biomes:block/tracked_snow",
+      "y": 0
+    }
+  }
+}
