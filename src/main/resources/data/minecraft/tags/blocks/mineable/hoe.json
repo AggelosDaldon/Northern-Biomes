@@ -2,6 +2,7 @@
   "replace": false,
   "values": [
     "northern_biomes:nordic_spruce_leaves",
-    "northern_biomes:chestnut_leaves"
+    "northern_biomes:chestnut_leaves",
+    "northern_biomes:frozen_nordic_spruce_leaves"
   ]
 }

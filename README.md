@@ -125,3 +125,11 @@ Optional larger TerraBlender regions: set `overworld_region_size = 5` (range 2â€
 - Glacier Lakes have warped irregular shores, are cut down into dry terrain and reject existing river/ocean overlap; the mountain tarn also has an irregular shore. Shore trees are planted after terrain, in scattered groups. Unsupported surface vegetation is cleaned after decoration.
 - Experimental alpine meltwater channels run downhill from a higher shelf into suitable mountain tarns, with contained rock banks and natural water sources and drops. Their appearance depends on the seed and freezing conditions.
 - New chunks only. Back up existing worlds; this terrain revision changes lake and mountain footprints.
+
+## 0.15.0 â€” summit and watershed
+- Wider mountain footprints (941 blocks nominal), broader ascending shelves and a spacious, gently rolling alpine tarn bench with forest glades.
+- Frozen Nordic Spruce: dense original snow-white needle textures, collectible leaves and growable saplings with shared Nordic Spruce timber. Naturally planted on the upper parts of custom massifs only.
+- Upper exposed faces feature ice, packed ice and occasional blue ice instead of mixed granite/diorite rock.
+- Experimental continuous alpine channel: wider frozen watercourse, liquid cascades, originating near the summit, passing the tarn, and ending at a nearby suitable native river if found or a lower meltwater pool otherwise.
+- Six grass silhouettes with white frost textures, and an inland climate band to reduce Nordic forest/coastal adjacency (TerraBlender region boundaries and third-party generators can still differ).
+- Changes appear in newly generated chunks; test with a new world and back up existing saves.

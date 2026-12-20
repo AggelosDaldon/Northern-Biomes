@@ -1,0 +1,18 @@
+{
+  "variants": {
+    "": [
+      {
+        "model": "northern_biomes:block/frozen_nordic_spruce_leaves",
+        "weight": 5
+      },
+      {
+        "model": "northern_biomes:block/frozen_nordic_spruce_leaves_rime",
+        "weight": 3
+      },
+      {
+        "model": "northern_biomes:block/frozen_nordic_spruce_leaves_snow",
+        "weight": 2
+      }
+    ]
+  }
+}

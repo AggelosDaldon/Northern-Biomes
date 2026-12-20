@@ -22,8 +22,20 @@ public final class NordicRegion extends Region {
         // biome variants. Keep the original climate points, depth, waterways and ocean slots.
         for(var pair:new ModifiedVanillaOverworldBuilder().build()){
             var p=pair.getFirst(); var original=pair.getSecond();
-            var biome=choose(p,original);
-            addBiome(mapper,p,biome==null?original:biome);
+            // TerraBlender uses vanilla climate points; split long continental
+            // ranges rather than letting an inland biome's interval reach a beach.
+            // Coast/near-inland [-.11,.12] remains a non-Nordic buffer.
+            long inland=1200;
+            if(p.continentalness().min()<inland&&p.continentalness().max()>inland){
+                var shore=new Climate.ParameterPoint(p.temperature(),p.humidity(),new Climate.Parameter(p.continentalness().min(),inland),p.erosion(),p.depth(),p.weirdness(),p.offset());
+                var interior=new Climate.ParameterPoint(p.temperature(),p.humidity(),new Climate.Parameter(inland+1,p.continentalness().max()),p.erosion(),p.depth(),p.weirdness(),p.offset());
+                var coastal=choose(shore,original);var inner=choose(interior,original);
+                addBiome(mapper,shore,coastal==null?original:coastal);
+                addBiome(mapper,interior,inner==null?original:inner);
+            }else{
+                var biome=choose(p,original);
+                addBiome(mapper,p,biome==null?original:biome);
+            }
         }
     }
     private ResourceKey<Biome> choose(Climate.ParameterPoint p,ResourceKey<Biome> original){
@@ -40,6 +52,13 @@ public final class NordicRegion extends Region {
             if(!chilly)return null;
             boolean deep=original==Biomes.DEEP_OCEAN||original==Biomes.DEEP_COLD_OCEAN||original==Biomes.DEEP_FROZEN_OCEAN||original==Biomes.DEEP_LUKEWARM_OCEAN;
             return deep?Biomes.DEEP_FROZEN_OCEAN:Biomes.FROZEN_OCEAN;
+        }
+        // Preserve the actual beach/ocean/river slots above, but use a broad
+        // natural cold-land buffer before any custom taiga/tundra begins.
+        if(p.continentalness().max()<=1200){
+            if(chilly)return Biomes.SNOWY_PLAINS;
+            if(t<.55)return Biomes.TAIGA;
+            return null;
         }
         if(chilly && (original==Biomes.FROZEN_PEAKS||original==Biomes.JAGGED_PEAKS||original==Biomes.STONY_PEAKS
                 ||original==Biomes.SNOWY_SLOPES||original==Biomes.GROVE||original==Biomes.WINDSWEPT_HILLS

@@ -2,6 +2,7 @@
   "replace": false,
   "values": [
     "northern_biomes:nordic_spruce_sapling",
-    "northern_biomes:chestnut_sapling"
+    "northern_biomes:chestnut_sapling",
+    "northern_biomes:frozen_nordic_spruce_sapling"
   ]
 }

@@ -33,13 +33,14 @@ import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConf
  */
 public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration> {
     private static final int CELL=384;
-    private static final int MOUNTAIN_CELL=1280, MOUNTAIN_RADIUS=420, MOUNTAIN_APRON=72;
+    private static final int MOUNTAIN_CELL=1408, MOUNTAIN_RADIUS=470, MOUNTAIN_APRON=76;
     // The asymmetric footprint can extend across a planning-cell boundary.
-    private static final int MOUNTAIN_REACH=740;
+    private static final int MOUNTAIN_REACH=840;
     private static final int[][] RING={{1,0},{1,1},{0,1},{-1,1},{-1,0},{-1,-1},{0,-1},{1,-1}};
     private record Tarn(int x,int z,int water,int radius){}
-    private record StreamCell(int water,int bed,int bank,boolean channel,double distance){}
+    private record StreamCell(int water,int bed,int bank,boolean channel,double distance,boolean drop){}
     private record StreamNode(int x,int z,int water){}
+    private record Outlet(int x,int z,int water,boolean river){}
     private record Plan(int x,int z,int radius,int apron,int y,int rise,boolean lake,Tarn tarn,Map<Long,StreamCell> stream){}
     private static final class Cache {
         final ConcurrentHashMap<Long,Optional<Plan>> lake=new ConcurrentHashMap<>();
@@ -58,7 +59,9 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
     private static Plan plan(FeaturePlaceContext<NoneFeatureConfiguration> ctx,int cellX,int cellZ,boolean lake){
         RandomState state=state(ctx);Cache cache=cache(state);
         var map=lake?cache.lake:cache.mountain;
-        if(map.size()>4096){map.clear();if(!lake)cache.active.clear();}
+        // A full watershed stores thousands of column descriptors; bound the heavy
+        // cache independently of the tiny deterministic active-priority cache.
+        if(map.size()>(lake?1024:180))map.clear();
         return map.computeIfAbsent(key(cellX,cellZ),k->Optional.ofNullable(findPlan(ctx,state,cellX,cellZ,lake))).orElse(null);
     }
     // Give overlapping plans a stable priority before constructing their terraces.
@@ -147,7 +150,7 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
             if(eligible<(lake?8:6)||matching<1||max-min>(lake?28:155)||min<sea-9)continue;
             Collections.sort(rims);
             int base=lake?Math.min(rims.get(0)-2,center-1):Math.max(sea+2,(rims.get(3)+rims.get(4))/2);
-            int rise=lake?0:Math.min(176,Math.max(152,center-base+75));
+            int rise=lake?0:Math.min(188,Math.max(158,center-base+82));
             if(!lake)rise=Math.min(rise,ctx.level().getMaxBuildHeight()-base-34);
             if(!lake&&rise<100)continue;
             if(base+rise+8>=ctx.level().getMaxBuildHeight())continue;
@@ -164,7 +167,7 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
         if(best!=null&&!lake){
             Tarn tarn=chooseTarn(best);
             Plan withTarn=new Plan(best.x(),best.z(),best.radius(),best.apron(),best.y(),best.rise(),false,tarn,Map.of());
-            best=new Plan(best.x(),best.z(),best.radius(),best.apron(),best.y(),best.rise(),false,tarn,chooseStream(withTarn));
+            best=new Plan(best.x(),best.z(),best.radius(),best.apron(),best.y(),best.rise(),false,tarn,chooseStream(ctx,state,withTarn));
         }
         if(best!=null)com.mojang.logging.LogUtils.getLogger().debug("Northern large {} plan center {},{},{} diameter {}",
                 lake?"lake":"mountain",best.x(),best.y(),best.z(),2*best.radius()+1);
@@ -274,9 +277,9 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
             double dl=lake==null?Double.MAX_VALUE:lakeDistance(lake,x,z);
             Plan mountain=dominantMountain(mountains,x,z);
             double dm=mountain==null?Double.MAX_VALUE:mountainDistance(mountain,x,z);
-            if(lake!=null&&dl<=lake.radius()+lake.apron()){
+            if(lake!=null&&dl<=lake.radius()+lake.apron()&&(mountain==null||!mountain.stream().containsKey(key(x,z)))){
                 if(shapeLake(level,lake,x,z,dl))changed=true;
-            }else if(mountain!=null&&dm<=mountain.radius()+mountain.apron()){
+            }else if(mountain!=null&&(dm<=mountain.radius()+mountain.apron()||mountain.stream().containsKey(key(x,z)))){
                 if(shapeMountain(level,mountain,x,z,dm))changed=true;
             }
         }
@@ -298,8 +301,9 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
         Plan best=null;double bestHeight=Double.NEGATIVE_INFINITY;
         for(Plan m:mountains){
             double d=mountainDistance(m,x,z);
-            if(d>m.radius()+m.apron())continue;
+            if(d>m.radius()+m.apron()&&!m.stream().containsKey(key(x,z)))continue;
             double h=mountainHeight(m,x,z,d)-Math.max(0,d-m.radius())*1.4;
+            if(m.stream().containsKey(key(x,z)))h+=2;
             if(h>bestHeight){best=m;bestHeight=h;}
         }
         return best;
@@ -330,9 +334,10 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
                 continue;
             }
             double d=mountainDistance(m,x,z),t=1-d/m.radius();
-            if(t<.055||t>.82||inTarn(m,x,z,5)||m.stream().containsKey(key(x,z)))continue;
+            boolean summit=t>=.71;
+            if(t<.055||inTarn(m,x,z,4)||m.stream().containsKey(key(x,z)))continue;
             BlockPos b=top(level,x,z).above();
-            if(Math.abs(b.getY()-1-mountainHeight(m,x,z,d))>3||!level.ensureCanWrite(b))continue;
+            if(Math.abs(b.getY()-1-mountainSurface(m,x,z,d))>3||!level.ensureCanWrite(b))continue;
             var ground=level.getBlockState(b.below());
             if(!ground.is(Blocks.SNOW_BLOCK)&&!ground.is(BlockTags.DIRT))continue;
             int relief=0;
@@ -340,15 +345,22 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
                 BlockPos near=top(level,x+dir.getStepX()*2,z+dir.getStepZ()*2);
                 relief=Math.max(relief,Math.abs(near.getY()-(b.getY()-1)));
             }
-            if(relief>2)continue;
+            if(relief>(summit?3:2))continue;
             boolean bench=onShelf(m,x,z,d);
             double grove=noise(x,z,54,0x829eL)*.65+noise(x,z,25,0x49acL)*.35;
             if(bench&&wolfSite==null)wolfSite=b;
             // Deliberately leave some spacious bare benches for bases and paths.
             double odds=bench?(grove>-.25?.79:.19):(t<.48&&grove>.15?.38:.10);
+            // Give the tarn a broad, walkable forest bench, with little irregular
+            // open glades rather than a perfectly bare concentric ring.
+            if(inTarn(m,x,z,36)){
+                double glade=noise(x,z,24,0x732fL)+.35*noise(x,z,12,0x623eL);
+                odds=glade<-.1?.06:.62;
+            }
+            if(summit)odds=grove>-.32?.46:.12;
             if((h%1000)/1000.0>=odds)continue;
             int size=t<.43&&h%5==0?1:0;
-            if(new NordicTreeFeature(size).place(new FeaturePlaceContext<>(Optional.empty(),level,ctx.chunkGenerator(),ctx.random(),b,NoneFeatureConfiguration.INSTANCE)))changed=true;
+            if(new NordicTreeFeature(size,summit).place(new FeaturePlaceContext<>(Optional.empty(),level,ctx.chunkGenerator(),ctx.random(),b,NoneFeatureConfiguration.INSTANCE)))changed=true;
         }
         for(int x=x0;x<x0+16;x++)for(int z=z0;z<z0+16;z++){
             if(columnHash(x,z)%100>=64)continue;
@@ -389,6 +401,13 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
             boolean onLake=lake!=null&&lakeDistance(lake,x,z)<=lake.radius()+lake.apron();
             if(m==null&&!onLake)continue;
             int base=ground(level,x,z).getY(),ceiling=Math.min(level.getMaxBuildHeight()-1,highest(level,x,z)+1);
+            if(m!=null&&mountainDistance(m,x,z)<m.radius()*.40){
+                BlockPos cap=new BlockPos(x,base,z);BlockState top=level.getBlockState(cap);
+                if(top.is(Blocks.GRANITE)||top.is(Blocks.DIORITE)||top.is(Blocks.ANDESITE)||top.is(Blocks.TUFF)||top.is(Blocks.GRAVEL)||top.is(Blocks.STONE)){
+                    double n=noise(x,z,26,0x183aL);
+                    level.setBlock(cap,(n>.45?Blocks.BLUE_ICE:n>-.25?Blocks.PACKED_ICE:Blocks.ICE).defaultBlockState(),2);changed=true;
+                }
+            }
             for(int y=base+1;y<=ceiling;y++){
                 BlockPos pos=new BlockPos(x,y,z);BlockState state=level.getBlockState(pos);
                 if(state.isAir())continue;
@@ -501,20 +520,20 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
     private static double spiralPhase(Plan p,int x,int z,double d){
         double t=1-d/p.radius();
         double angle=Math.atan2(z-p.z(),x-p.x())/(Math.PI*2);
-        double phase=2.7*t-angle+(columnHash(p.x(),p.z())%1000)/1000.0;
+        double phase=2.45*t-angle+(columnHash(p.x(),p.z())%1000)/1000.0;
         return phase-Math.floor(phase);
     }
     private static double terraceCurve(double q){
-        if(q<.17)return .43*q/.17;
-        if(q<.82)return .43;
-        return .43+.57*(q-.82)/.18;
+        if(q<.115)return .43*q/.115;
+        if(q<.86)return .43;
+        return .43+.57*(q-.86)/.14;
     }
     private static double benchWeight(double q){
-        return smooth(clamp((q-.13)/.09))*smooth(clamp((.87-q)/.10));
+        return smooth(clamp((q-.10)/.06))*smooth(clamp((.89-q)/.06));
     }
     private static boolean onShelf(Plan p,int x,int z,double d){
         double t=1-d/p.radius(),q=spiralPhase(p,x,z,d);
-        return t>.065&&t<.86&&q>.18&&q<.81;
+        return t>.065&&t<.86&&q>.13&&q<.85;
     }
     private static double crest(Plan p,int x,int z,double t){
         double phase=(columnHash(p.x(),p.z())%628)/100.0;
@@ -533,7 +552,7 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
     private static double mountainHeight(Plan p,int x,int z,double d){
         double t=clamp(1-d/p.radius()),q=spiralPhase(p,x,z,d);
         double fade=smooth(clamp(t/.08))*smooth(clamp((1-t)/.14));
-        double profile=t+fade*(terraceCurve(q)-q)/2.7;
+        double profile=t+fade*(terraceCurve(q)-q)/2.45;
         double bench=benchWeight(q)*fade;
         double rough=noise(x,z,100,0x72d9L)*9+noise(x,z,36,0x268bL)*4.3;
         double fine=noise(x,z,14,0x7f31L);
@@ -551,24 +570,24 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
     // Water is below the lowest sampled bank so there is no raised circular rim.
     private static Tarn chooseTarn(Plan p){
         Tarn best=null;double bestScore=Double.POSITIVE_INFINITY;
-        int radius=22;
+        int radius=26;
         for(int i=0;i<48;i++){
             double a=i*Math.PI/24;
-            for(double t=.18;t<=.50;t+=.025){
+            for(double t=.21;t<=.53;t+=.025){
                 int x=p.x()+(int)Math.round(Math.cos(a)*p.radius()*(1-t));
                 int z=p.z()+(int)Math.round(Math.sin(a)*p.radius()*(1-t));
                 double d=mountainDistance(p,x,z),q=spiralPhase(p,x,z,d);
-                if(!onShelf(p,x,z,d)||q<.32||q>.64)continue;
+                if(!onShelf(p,x,z,d)||q<.25||q>.73)continue;
                 double center=mountainHeight(p,x,z,d),min=center,max=center;
                 for(int j=0;j<24;j++){
                     double a2=j*Math.PI/12;
-                    int sx=x+(int)Math.round(Math.cos(a2)*(radius+7));
-                    int sz=z+(int)Math.round(Math.sin(a2)*(radius+7));
+                    int sx=x+(int)Math.round(Math.cos(a2)*(radius+12));
+                    int sz=z+(int)Math.round(Math.sin(a2)*(radius+12));
                     double cy=mountainHeight(p,sx,sz,mountainDistance(p,sx,sz));
                     min=Math.min(min,cy);max=Math.max(max,cy);
                 }
                 double score=max-min+Math.abs(q-.48)*4;
-                if(max-min<=9&&score<bestScore&&min>p.y()+12){
+                if(max-min<=15&&score<bestScore&&min>p.y()+23){
                     bestScore=score;best=new Tarn(x,z,(int)Math.floor(min)-2,radius);
                 }
             }
@@ -576,68 +595,148 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
         if(best!=null)com.mojang.logging.LogUtils.getLogger().debug("Northern alpine tarn center {},{},{} radius {}",best.x(),best.water(),best.z(),best.radius());
         return best;
     }
-    // Experimental alpine meltwater: a meandering 3–5 block wide channel
-    // starts one shelf higher and ends at the tarn. Water levels never climb.
-    // The full path and banks are planned once, so chunk borders cannot split it.
-    private static Map<Long,StreamCell> chooseStream(Plan p){
+    /** The lake bench has a wide, slightly rolling shore.  Only the collar
+     * blends into the old spiral; its flat middle is traversable on foot. */
+    private static double mountainSurface(Plan p,int x,int z,double d){
+        double natural=mountainHeight(p,x,z,d);
+        double td=tarnDistance(p,x,z);
+        if(p.tarn()==null||td>p.tarn().radius()+36)return natural;
+        double edge=td-p.tarn().radius();
+        double shelf=p.tarn().water()+2+smooth(clamp(edge/8))*2.0
+                +noise(x,z,19,0x7151L)*1.25;
+        if(edge<3)shelf=p.tarn().water()+1;
+        return mix(shelf,natural,smooth(clamp((edge-15)/21)));
+    }
+    /** Find a genuine vanilla river near the lower slope. Only choose a
+     * connected outlet if the native biome AND bed actually contain water. */
+    private static Outlet chooseOutlet(FeaturePlaceContext<NoneFeatureConfiguration> ctx,RandomState state,Plan p){
+        Tarn lake=p.tarn();
+        double angle=Math.atan2(lake.z()-p.z(),lake.x()-p.x());
+        int sea=ctx.chunkGenerator().getSeaLevel()-1;
+        Outlet best=null;double score=Double.POSITIVE_INFINITY;
+        for(int ai=-9;ai<=9;ai++){
+            double a=angle+ai*.13;
+            for(int r=(int)(p.radius()*.86);r<=MOUNTAIN_REACH-24;r+=16){
+                int x=p.x()+(int)Math.round(Math.cos(a)*r),z=p.z()+(int)Math.round(Math.sin(a)*r);
+                double d=mountainDistance(p,x,z);
+                if(d<p.radius()+p.apron()-5||d>p.radius()+p.apron()+135)continue;
+                var b=sample(ctx,state,x,sea,z);
+                if(!b.is(Biomes.RIVER)&&!b.is(Biomes.FROZEN_RIVER))continue;
+                int surface=height(ctx,state,x,z);
+                if(surface<sea-1||surface>sea+2)continue;
+                int floor=ctx.chunkGenerator().getBaseHeight(x,z,Heightmap.Types.OCEAN_FLOOR_WG,ctx.level(),state)-1;
+                if(floor>=sea-1)continue;
+                double cost=Math.hypot(x-lake.x(),z-lake.z())+Math.abs(ai)*12;
+                if(cost<score){score=cost;best=new Outlet(x,z,sea,true);}
+                break;
+            }
+        }
+        if(best!=null)return best;
+        // A non-river massif receives a broad meltwater pool at the foot.
+        int x=lake.x(),z=lake.z();
+        for(int r=10;r<MOUNTAIN_REACH-20;r+=4){
+            x=p.x()+(int)Math.round(Math.cos(angle)*r);
+            z=p.z()+(int)Math.round(Math.sin(angle)*r);
+            if(mountainDistance(p,x,z)>=p.radius()-7)break;
+        }
+        int y=Math.min(lake.water()-6,(int)Math.floor(mountainHeight(p,x,z,mountainDistance(p,x,z)))-3);
+        return new Outlet(x,z,y,false);
+    }
+    private static int channelTerrain(FeaturePlaceContext<NoneFeatureConfiguration> ctx,RandomState state,Plan p,int x,int z,Map<Long,Integer> memo){
+        double d=mountainDistance(p,x,z);
+        if(d<=p.radius())return (int)Math.round(mountainSurface(p,x,z,d));
+        // Base-height calls are relatively expensive. Interpolate on an eight
+        // block grid along the lower channel only.
+        int a=x&~7,b=z&~7;
+        int n00=memo.computeIfAbsent(key(a,b),k->height(ctx,state,a,b));
+        int n10=memo.computeIfAbsent(key(a+8,b),k->height(ctx,state,a+8,b));
+        int n01=memo.computeIfAbsent(key(a,b+8),k->height(ctx,state,a,b+8));
+        int n11=memo.computeIfAbsent(key(a+8,b+8),k->height(ctx,state,a+8,b+8));
+        double t=(x-a)/8.0,u=(z-b)/8.0;
+        int ground=(int)Math.round(mix(mix(n00,n10,t),mix(n01,n11,t),u));
+        return blend(p.y(),ground,smooth(clamp((d-p.radius())/p.apron())));
+    }
+    private static List<StreamNode> leg(FeaturePlaceContext<NoneFeatureConfiguration> ctx,RandomState state,Plan p,
+            int ax,int az,int bx,int bz,int initial,int end,double amplitude,double phase,boolean entering,
+            boolean river,Map<Long,Integer> terrain){
+        double len=Math.max(1,Math.hypot(bx-ax,bz-az)),ux=(bx-ax)/len,uz=(bz-az)/len;
+        int n=(int)Math.ceil(len*1.5),previous=initial;
+        List<StreamNode> nodes=new ArrayList<>();
+        for(int i=0;i<=n;i++){
+            double t=i/(double)n;
+            double wave=Math.sin(t*Math.PI)*(Math.sin(t*5*Math.PI+phase)*amplitude+
+                    Math.sin(t*9*Math.PI+phase)*amplitude*.25);
+            int x=(int)Math.round(mix(ax,bx,t)-uz*wave),z=(int)Math.round(mix(az,bz,t)+ux*wave);
+            if(!nodes.isEmpty()&&nodes.get(nodes.size()-1).x()==x&&nodes.get(nodes.size()-1).z()==z)continue;
+            int natural=channelTerrain(ctx,state,p,x,z,terrain);
+            boolean inside=tarnDistance(p,x,z)<=p.tarn().radius()+2;
+            int water=inside?p.tarn().water():Math.max(end,Math.min(previous,natural-2));
+            if(!entering&&i==0)water=initial;
+            if(!entering&&t>.90)water=Math.max(end,Math.min(water,(int)Math.ceil(mix(water,end,(t-.90)/.10))));
+            if(i==n)water=end;
+            water=Math.min(previous,water);
+            nodes.add(new StreamNode(x,z,water));previous=water;
+        }
+        return nodes;
+    }
+    // A continuous, roughly 8–12 block wide glacial channel from the summit, through
+    // the tarn, and down to a real river or a terminal foothill meltwater pool.
+    private static Map<Long,StreamCell> chooseStream(FeaturePlaceContext<NoneFeatureConfiguration> ctx,RandomState state,Plan p){
         if(p.tarn()==null)return Map.of();
         Tarn lake=p.tarn();double vx=lake.x()-p.x(),vz=lake.z()-p.z(),len=Math.hypot(vx,vz);
         if(len<65)return Map.of();
         double ux=vx/len,uz=vz/len;
+        Outlet outlet=chooseOutlet(ctx,state,p);
+        Map<Long,Integer> terrain=new HashMap<>();
         List<StreamNode> best=null;double bestScore=Double.POSITIVE_INFINITY;
         for(int trial=0;trial<5;trial++){
-            double run=Math.min(len-28,100+trial*17),sway=8+trial*1.5;
-            int n=(int)Math.ceil(run*1.6);int previous=Integer.MAX_VALUE;double score=0;List<StreamNode> nodes=new ArrayList<>();
-            for(int i=0;i<=n;i++){
-                double t=i/(double)n,off=run*(1-t);
-                double wave=Math.sin(t*Math.PI*2+trial*.8)*Math.sin(t*Math.PI)*sway;
-                int x=(int)Math.round(lake.x()-ux*off-uz*wave);
-                int z=(int)Math.round(lake.z()-uz*off+ux*wave);
-                double d=mountainDistance(p,x,z);
-                int natural=(int)Math.round(mountainHeight(p,x,z,d));
-                double ld=tarnDistance(p,x,z);
-                int water=ld<lake.radius()+3?lake.water():Math.max(lake.water(),Math.min(previous,natural-2));
-                if(nodes.size()>0&&nodes.get(nodes.size()-1).x()==x&&nodes.get(nodes.size()-1).z()==z)continue;
-                if(previous!=Integer.MAX_VALUE&&water>previous){score+=20;water=previous;}
-                if(ld>lake.radius()+6)score+=Math.max(0,water+1-natural)*5;
-                nodes.add(new StreamNode(x,z,water));previous=water;
-                if(ld<lake.radius()*.72)break;
+            double start=32+trial*7;
+            int sx=p.x()+(int)Math.round(ux*start-uz*(trial-2)*6),sz=p.z()+(int)Math.round(uz*start+ux*(trial-2)*6);
+            int source=(int)Math.floor(mountainSurface(p,sx,sz,mountainDistance(p,sx,sz)))-2;
+            if(source<lake.water()+20)continue;
+            List<StreamNode> nodes=leg(ctx,state,p,sx,sz,lake.x(),lake.z(),source,lake.water(),10+trial*2,trial*.7,true,false,terrain);
+            nodes.addAll(leg(ctx,state,p,lake.x(),lake.z(),outlet.x(),outlet.z(),lake.water(),outlet.water(),12+trial*2,trial*.9,false,outlet.river(),terrain));
+            double score=0;
+            for(StreamNode node:nodes){
+                if(tarnDistance(p,node.x(),node.z())<=lake.radius()+8)continue;
+                int natural=channelTerrain(ctx,state,p,node.x(),node.z(),terrain);
+                score+=Math.max(0,node.water()+1-natural)*4+Math.max(0,natural-node.water()-10)*.6;
             }
-            if(nodes.size()>25&&nodes.get(0).water()-lake.water()>=9&&score<bestScore){best=nodes;bestScore=score;}
+            if(score<bestScore){best=nodes;bestScore=score;}
         }
-        if(best==null||bestScore>80)return Map.of();
+        if(best==null)return Map.of();
         Map<Long,StreamCell> cells=new HashMap<>();
         for(int i=0;i<best.size();i++){
             StreamNode node=best.get(i);
-            double width=1.6+.45*Math.sin(i*.12);
-            for(int dx=-7;dx<=7;dx++)for(int dz=-7;dz<=7;dz++){
+            boolean terminal=!outlet.river()&&i>best.size()-18;
+            double width=terminal?8.5:4.7+1.15*Math.sin(i*.065);
+            int extent=(int)Math.ceil(width+6);
+            for(int dx=-extent;dx<=extent;dx++)for(int dz=-extent;dz<=extent;dz++){
                 double dist=Math.hypot(dx,dz);
-                if(dist>width+4.0)continue;
+                if(dist>width+5.0)continue;
                 int x=node.x()+dx,z=node.z()+dz;
                 boolean channel=dist<=width;
-                int natural=(int)Math.round(mountainHeight(p,x,z,mountainDistance(p,x,z)));
-                int bank=Math.max(node.water()+1,blend(node.water()+1,natural,smooth(clamp((dist-width)/4))));
+                int bank=node.water()+1+(int)Math.round(3*smooth(clamp((dist-width)/5)));
                 long k=key(x,z);StreamCell old=cells.get(k);
                 if(old==null||channel&&!old.channel()||channel==old.channel()&&dist<old.distance())
-                    cells.put(k,new StreamCell(node.water(),node.water()-2,bank,channel,dist));
+                    cells.put(k,new StreamCell(node.water(),node.water()-(terminal?4:3),bank,channel,dist,false));
             }
         }
-        // Seal banks next to a higher source and cut vertical stair/drop sections
-        // to the lower bed. Do not generate any unsupported vertical water pillars.
         Map<Long,StreamCell> fixed=new HashMap<>(cells);
         for(var entry:cells.entrySet()){
             int x=(int)(entry.getKey()>>32),z=entry.getKey().intValue();StreamCell a=entry.getValue();
-            int bank=a.bank(),bed=a.bed();
+            int bank=a.bank(),bed=a.bed();boolean drop=false;
             for(var dir:net.minecraft.core.Direction.Plane.HORIZONTAL){
                 StreamCell b=cells.get(key(x+dir.getStepX(),z+dir.getStepZ()));
                 if(b==null||!b.channel())continue;
-                if(a.channel())bed=Math.min(bed,b.water()-1);
+                if(a.channel()){bed=Math.min(bed,b.water()-1);if(b.water()!=a.water())drop=true;}
                 else bank=Math.max(bank,b.water()+1);
             }
-            fixed.put(entry.getKey(),new StreamCell(a.water(),bed,bank,a.channel(),a.distance()));
+            fixed.put(entry.getKey(),new StreamCell(a.water(),bed,bank,a.channel(),a.distance(),drop));
         }
         StreamNode src=best.get(0);
         com.mojang.logging.LogUtils.getLogger().debug("Northern alpine stream source {},{},{} -> tarn {},{},{} cells {}",src.x(),src.water(),src.z(),lake.x(),lake.water(),lake.z(),fixed.size());
+        com.mojang.logging.LogUtils.getLogger().debug("Northern alpine outlet {},{},{} river={} pathSteps={} source={},{}",outlet.x(),outlet.water(),outlet.z(),outlet.river(),best.size(),src.x(),src.z());
         return Map.copyOf(fixed);
     }
     private static void clearAbove(WorldGenLevel level,int x,int z,int clear,int target){
@@ -673,19 +772,23 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
                 ||old.is(BlockTags.LAPIS_ORES)||old.is(BlockTags.DIAMOND_ORES)||old.is(BlockTags.EMERALD_ORES))return;
         set(level,x,y,z,stone);
     }
+    private static int streamWater(StreamCell s){return s==null?Integer.MIN_VALUE:s.water();}
     private static boolean shapeMountain(WorldGenLevel level,Plan p,int x,int z,double d){
         int actual=top(level,x,z).getY(),clear=highest(level,x,z);
         double t=1-d/p.radius(),td=tarnDistance(p,x,z);
         if(p.tarn()!=null&&td<=p.tarn().radius())return shapeTarn(level,p,x,z,td,actual,clear);
-        int target=d<=p.radius()?(int)Math.round(mountainHeight(p,x,z,d)):
+        int target=d<=p.radius()?(int)Math.round(mountainSurface(p,x,z,d)):
                 blend(p.y(),actual,smooth(clamp((d-p.radius())/p.apron())));
-        if(inTarn(p,x,z,9)){
-            int shore=p.tarn().water()+1;
-            target=Math.max(shore,blend(shore,target,smooth(clamp((td-p.tarn().radius())/9))));
-        }
         StreamCell stream=p.stream().get(key(x,z));
-        if(stream!=null&&!stream.channel())target=stream.bank();
+        if(stream!=null&&!stream.channel()){
+            // Keep the outside edge blended into native terrain, but close
+            // the lip beside water even on a steep waterfall.
+            target=Math.max(stream.bank()-3,blend(stream.bank(),target,smooth(clamp((stream.distance()-5)/5))));
+        }
         target=Math.min(level.getMaxBuildHeight()-12,target);
+        boolean existingRiver=d>p.radius()&&actual<=streamWater(stream)+1
+                &&(level.getBlockState(new BlockPos(x,actual,z)).is(Blocks.WATER)||level.getBlockState(new BlockPos(x,actual,z)).is(Blocks.ICE));
+        if(existingRiver&&stream!=null&&Math.abs(actual-stream.water())<=1)return false;
         if(stream!=null&&stream.channel()){
             int water=stream.water(),bed=stream.bed();
             int anchor=solidAnchor(level,x,z,Math.min(Math.min(actual,bed-2),p.y()-20));
@@ -693,7 +796,11 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
             clearAbove(level,x,z,clear,water);
             for(int y=anchor;y<bed;y++)fillStone(level,x,y,z,Blocks.STONE.defaultBlockState());
             set(level,x,bed,z,(columnHash(x,z)%4==0?Blocks.GRAVEL:Blocks.STONE).defaultBlockState());
-            for(int y=bed+1;y<=water;y++)set(level,x,y,z,Blocks.WATER.defaultBlockState());
+            for(int y=bed+1;y<water;y++)set(level,x,y,z,Blocks.WATER.defaultBlockState());
+            // Flowing cores at drops; wide frozen stretches have ice over water.
+            long frost=columnHash(x,z);
+            boolean frozen=!stream.drop()||stream.distance()>3.5&&frost%5!=0;
+            set(level,x,water,z,(frozen?(frost%19==0?Blocks.PACKED_ICE:Blocks.ICE):Blocks.WATER).defaultBlockState());
             // A source adjoining a lower channel naturally flows downhill.
             for(var dir:net.minecraft.core.Direction.Plane.HORIZONTAL){
                 StreamCell next=p.stream().get(key(x+dir.getStepX(),z+dir.getStepZ()));
@@ -713,12 +820,15 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
         long salt=columnHash(p.x(),p.z())&0xffffL;
         double seam=noise(x,z,37,salt)+.40*noise(x,z,15,salt+544);
         double rock=noise(x,z,28,salt+44)+.42*noise(x,z,11,salt+62);
-        BlockState stone=seam>.53?Blocks.ANDESITE.defaultBlockState():seam<-.58?Blocks.TUFF.defaultBlockState():seam<-.28?Blocks.DIORITE.defaultBlockState():seam>.26?Blocks.GRANITE.defaultBlockState():Blocks.STONE.defaultBlockState();
-        boolean exposed=stream!=null||t>.08&&!onShelf(p,x,z,d)&&rock>(t>.78?.35:.68)&&!inTarn(p,x,z,9);
+        boolean summit=t>=.65||target>=p.y()+p.rise()*.73;
+        BlockState stone=summit?(seam>.47?Blocks.BLUE_ICE:seam>-.25?Blocks.PACKED_ICE:Blocks.ICE).defaultBlockState():
+            seam>.53?Blocks.ANDESITE.defaultBlockState():seam<-.58?Blocks.TUFF.defaultBlockState():seam<-.28?Blocks.DIORITE.defaultBlockState():Blocks.STONE.defaultBlockState();
+        boolean exposed=stream!=null||t>.08&&!onShelf(p,x,z,d)&&rock>(summit?.23:.68)&&!inTarn(p,x,z,29);
+        if(stream!=null)stone=(seam>.31?Blocks.BLUE_ICE:Blocks.PACKED_ICE).defaultBlockState();
         clearAbove(level,x,z,clear,target);
-        for(int y=anchor;y<target-3;y++)fillStone(level,x,y,z,y>=target-8?stone:Blocks.STONE.defaultBlockState());
+        for(int y=anchor;y<target-3;y++)fillStone(level,x,y,z,y>=target-8&&exposed?stone:Blocks.STONE.defaultBlockState());
         for(int y=target-3;y<target;y++)set(level,x,y,z,exposed?stone:Blocks.DIRT.defaultBlockState());
-        set(level,x,target,z,exposed?(rock>.90?Blocks.GRAVEL:stone.getBlock()).defaultBlockState():Blocks.SNOW_BLOCK.defaultBlockState());
+        set(level,x,target,z,exposed?(rock>.90&&!summit&&stream==null?Blocks.GRAVEL:stone.getBlock()).defaultBlockState():Blocks.SNOW_BLOCK.defaultBlockState());
         return true;
     }
 }

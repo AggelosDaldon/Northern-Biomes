@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cross",
+  "textures": {
+    "cross": "northern_biomes:block/frozen_nordic_spruce_sapling"
+  },
+  "render_type": "minecraft:cutout"
+}
