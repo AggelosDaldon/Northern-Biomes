@@ -147,3 +147,11 @@ Optional larger TerraBlender regions: set `overworld_region_size = 5` (range 2�
 - Scan physical section contents before shaping rather than depending on potentially stale heightmaps. Buried modded geology no longer vetoes full-column shaping; protect block entities and unbreakable blocks, plus a conservative final isolated-column repair.
 - Retire the separate Frozen Nordic Spruce species. Legacy IDs remain hidden as ordinary-looking compatibility blocks with ordinary drops and sapling growth, preventing missing block IDs in existing saves. All new alpine groves use the little Nordic Spruce and intermediate Grand spruce with a world-aligned 10-block spacing grid, a canopy overlap check, and lighter summit forests. Snow caps are applied to exposed alpine needles.
 - No build or runtime test has been performed yet; verify on newly generated chunks, especially with Tectonic installed.
+
+## 0.17.0 — Alpine trails and glacial caves
+- Retain the 941-block nominal mountain diameter. Widen the existing spiral shelves and plan up to seven branching, gently graded natural trails to irregular 28–42-block-wide building clearings; select only suitable locations and blend the edges into the mountain.
+- More intermediate Nordic spruce on lower and middle shelves, while keeping canopy spacing and clear trail/clearing interiors. Rare snow-covered fallen spruce logs.
+- Protect existing surface structure footprints and nearby terrain from landform reshaping, with a blended buffer to reduce floating vanilla villages and other structures.
+- Plan one or two small, horizontal glacial caves per mountain where stable side-wall entrances are available. Ice-lined chambers contain a new tapered, stackable Ice Icicle block.
+- Large, connected iron and coal ore lenses, with additional smaller gold, diamond and emerald deposits, within the massif's rock. Preserve existing cave air and structure footprints.
+- New chunks only; back up worlds before testing. Mountain detail generation depends on the seed, actual terrain, and structure constraints.

@@ -1,0 +1,25 @@
+{
+  "variants": {
+    "hanging=false,size=1": {
+      "model": "northern_biomes:block/ice_icicle_1"
+    },
+    "hanging=true,size=1": {
+      "model": "northern_biomes:block/ice_icicle_1",
+      "x": 180
+    },
+    "hanging=false,size=2": {
+      "model": "northern_biomes:block/ice_icicle_2"
+    },
+    "hanging=true,size=2": {
+      "model": "northern_biomes:block/ice_icicle_2",
+      "x": 180
+    },
+    "hanging=false,size=3": {
+      "model": "northern_biomes:block/ice_icicle_3"
+    },
+    "hanging=true,size=3": {
+      "model": "northern_biomes:block/ice_icicle_3",
+      "x": 180
+    }
+  }
+}

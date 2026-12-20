@@ -11,6 +11,9 @@ import java.util.Random;
 import java.util.WeakHashMap;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.RotatedPillarBlock;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.core.Holder;
 import net.minecraft.core.QuartPos;
 import net.minecraft.core.registries.Registries;
@@ -42,7 +45,7 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
     private record StreamCell(int water,int bed,int bank,boolean channel,double distance,boolean drop){}
     private record StreamNode(int x,int z,int water){}
     private record Outlet(int x,int z,int water,boolean river){}
-    private record Plan(int x,int z,int radius,int apron,int y,int rise,boolean lake,boolean frozenLake,Tarn tarn,Map<Long,StreamCell> stream){}
+    private record Plan(int x,int z,int radius,int apron,int y,int rise,boolean lake,boolean frozenLake,Tarn tarn,Map<Long,StreamCell> stream,AlpineLayout.Layout layout){}
     private static final class Cache {
         final ConcurrentHashMap<Long,Optional<Plan>> lake=new ConcurrentHashMap<>();
         final ConcurrentHashMap<Long,Optional<Plan>> warmLake=new ConcurrentHashMap<>();
@@ -138,14 +141,26 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
             rise=Math.min(rise,ctx.level().getMaxBuildHeight()-base-34);
             if(rise<100||base+rise+8>=ctx.level().getMaxBuildHeight())continue;
             int score=matching*9+plains*3-(max-min);
-            if(score>bestScore){bestScore=score;best=new Plan(x,z,radius,apron,base,rise,false,false,null,Map.of());}
+            if(score>bestScore){bestScore=score;best=new Plan(x,z,radius,apron,base,rise,false,false,null,Map.of(),AlpineLayout.Layout.EMPTY);}
             if(score>54)break;
         }
         if(best!=null){
             Tarn tarn=chooseTarn(best);
-            Plan withTarn=new Plan(best.x(),best.z(),best.radius(),best.apron(),best.y(),best.rise(),false,false,tarn,Map.of());
-            best=new Plan(best.x(),best.z(),best.radius(),best.apron(),best.y(),best.rise(),false,false,tarn,chooseStream(ctx,state,withTarn));
-            com.mojang.logging.LogUtils.getLogger().debug("Northern large mountain plan center {},{},{} diameter {}",best.x(),best.y(),best.z(),2*best.radius()+1);
+            Plan withTarn=new Plan(best.x(),best.z(),best.radius(),best.apron(),best.y(),best.rise(),false,false,tarn,Map.of(),AlpineLayout.Layout.EMPTY);
+            Plan watershed=new Plan(best.x(),best.z(),best.radius(),best.apron(),best.y(),best.rise(),false,false,tarn,chooseStream(ctx,state,withTarn),AlpineLayout.Layout.EMPTY);
+            AlpineLayout.Layout layout=AlpineLayout.plan(ctx.level().getSeed(),watershed.x(),watershed.z(),watershed.radius(),new AlpineLayout.Terrain(){
+                @Override public double height(int x,int z){return mountainSurface(watershed,x,z,mountainDistance(watershed,x,z));}
+                @Override public boolean shelf(int x,int z){return onShelf(watershed,x,z,mountainDistance(watershed,x,z));}
+                @Override public boolean safeLand(int x,int z,int margin){
+                    double d=mountainDistance(watershed,x,z);
+                    if(d<watershed.radius()*.13+margin||d>watershed.radius()*.94-margin||inTarn(watershed,x,z,margin+12))return false;
+                    if(watershed.stream().containsKey(key(x,z)))return false;
+                    if(margin>1)for(int[] v:RING)if(watershed.stream().containsKey(key(x+v[0]*margin,z+v[1]*margin)))return false;
+                    return true;
+                }
+            });
+            best=new Plan(watershed.x(),watershed.z(),watershed.radius(),watershed.apron(),watershed.y(),watershed.rise(),false,false,tarn,watershed.stream(),layout);
+            com.mojang.logging.LogUtils.getLogger().debug("Northern large mountain plan center {},{},{} diameter {}, branches {}, ice caves {}",best.x(),best.y(),best.z(),2*best.radius()+1,layout.branches(),layout.caveCount());
         }
         return best;
     }
@@ -230,7 +245,7 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
             if(score<=bestScore)continue;
             int water=lakeLevel(ctx,state,x,z,radius,Math.min(min-1,center-1),frozen);
             if(water==Integer.MIN_VALUE)continue;
-            bestScore=score;best=new Plan(x,z,radius,apron,water,0,true,frozen,null,Map.of());
+            bestScore=score;best=new Plan(x,z,radius,apron,water,0,true,frozen,null,Map.of(),AlpineLayout.Layout.EMPTY);
             if(radius>=60&&relief<6&&match>=6)break;
         }
         if(best!=null)com.mojang.logging.LogUtils.getLogger().debug("Northern {} lake plan center {},{},{} diameter {}",frozen?"glacial":"nordic",best.x(),best.y(),best.z(),2*best.radius()+1);
@@ -383,26 +398,44 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
         List<Plan> mountains=mountainsFor(ctx,x0,z0);
         boolean changed=false;
         RandomState state=state(ctx);
+        List<BoundingBox> protectedAreas=(!mountains.isEmpty()||!lakes.isEmpty()||level.getBiome(new BlockPos(x0+8,ctx.chunkGenerator().getSeaLevel()+5,z0+8)).is(NorthernBiomes.DEEP_FROZEN_TAIGA))
+                ?AlpineStructureGuard.collect(level,x0,z0,ctx.chunkGenerator().getSeaLevel()):List.of();
         // Freeze the original physical scan ceiling before raising any column.
         // Old heightmap estimates sometimes stop below a tall original column.
         int ceiling=level.getChunk(x0>>4,z0>>4).getHighestSectionPosition()+15;
         for(int x=x0;x<x0+16;x++)for(int z=z0;z<z0+16;z++){
+            double protection=AlpineStructureGuard.weight(protectedAreas,x,z);
+            if(protection<.001)continue;
             Plan lake=dominantLake(lakes,x,z);
             double dl=lake==null?Double.MAX_VALUE:lakeDistance(lake,x,z);
             Plan mountain=dominantMountain(mountains,x,z);
             double dm=mountain==null?Double.MAX_VALUE:mountainDistance(mountain,x,z);
             if(lake!=null&&dl<=lake.radius()+lake.apron()&&(mountain==null||!mountain.stream().containsKey(key(x,z)))){
-                if(shapeLake(level,lake,x,z,dl,ceiling))changed=true;
+                if(protection>=.999&&shapeLake(level,lake,x,z,dl,ceiling))changed=true;
             }else if(mountain!=null&&(dm<=mountain.radius()+mountain.apron()||mountain.stream().containsKey(key(x,z)))){
-                if(shapeMountain(level,mountain,x,z,dm,ceiling))changed=true;
-            }else if(shapeDeepFlat(ctx,state,x,z))changed=true;
+                if(shapeMountain(level,mountain,x,z,dm,ceiling,protection)){
+                    changed=true;
+                    if(protection>=.999)carveAlpineCave(level,mountain,x,z);
+                }
+            }else if(protection>=.999&&shapeDeepFlat(ctx,state,x,z))changed=true;
+        }
+        // Rebuild heightmaps before using the actual surface to bound the ore lenses.
+        if(changed)refreshHeightmaps(level,x0,z0);
+        if(!mountains.isEmpty()){
+            for(Plan m:mountains){
+                final Plan massif=m;
+                if(AlpineOreVeins.place(level,ctx.level().getSeed()^key(m.x(),m.z()),x0,z0,
+                        m.y()-16,Math.min(level.getMaxBuildHeight()-12,m.y()+m.rise()+30),protectedAreas,new AlpineOreVeins.Ground(){
+                    @Override public boolean inside(int x,int z){return dominantMountain(mountains,x,z)==massif&&mountainDistance(massif,x,z)<massif.radius()*.95&&!inTarn(massif,x,z,3);}
+                    @Override public int height(int x,int z){return ground(level,x,z).getY();}
+                }))changed=true;
+            }
         }
         // Never place tree crowns during the raw terrain pass or across an
         // unshaped neighboring chunk. Biome vegetation follows the raised ground.
-        if(changed)refreshHeightmaps(level,x0,z0);
         // F3, weather, biome-filtered vegetation and natural spawning use the
         // actual stored chunk biome palette, not the old climate projection.
-        boolean biomesChanged=labelLandforms(ctx,state,x0,z0,mountains,lakes);
+        boolean biomesChanged=labelLandforms(ctx,state,x0,z0,mountains,lakes,protectedAreas);
         return changed||biomesChanged;
     }
 
@@ -413,7 +446,7 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
      * unrelated column; never change the dimension's noise generator.
      * Raw biome-source sampling remains untouched for deterministic planning.
      */
-    private static boolean labelLandforms(FeaturePlaceContext<NoneFeatureConfiguration> ctx,RandomState state,int x0,int z0,List<Plan> mountains,List<Plan> lakes){
+    private static boolean labelLandforms(FeaturePlaceContext<NoneFeatureConfiguration> ctx,RandomState state,int x0,int z0,List<Plan> mountains,List<Plan> lakes,List<BoundingBox> protectedAreas){
         WorldGenLevel level=ctx.level();
         var chunk=level.getChunk(x0>>4,z0>>4);
         var registry=level.registryAccess().registryOrThrow(Registries.BIOME);
@@ -427,6 +460,7 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
         boolean any=false;
         for(int i=0;i<4;i++)for(int j=0;j<4;j++){
             int x=x0+i*4+2,z=z0+j*4+2;
+            if(AlpineStructureGuard.weight(protectedAreas,x,z)<.95)continue;
             int y=ground(level,x,z).getY();
             Plan m=dominantMountain(mountains,x,z),l=dominantLake(lakes,x,z);
             boolean actualLake=l!=null&&lakeDistance(l,x,z)<=l.radius()+1
@@ -512,6 +546,7 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
         List<Plan> mountains=mountainsFor(ctx,x0,z0);
         List<Plan> lakes=lakesFor(ctx,x0,z0,24);
         if(mountains.isEmpty()&&lakes.isEmpty())return false;
+        List<BoundingBox> protectedAreas=AlpineStructureGuard.collect(level,x0,z0,ctx.chunkGenerator().getSeaLevel());
         boolean changed=false;BlockPos wolfSite=null;
         // A world-aligned ten-block lattice prevents crowded trees at chunk
         // borders. Keep groves, but allow a little air between tree crowns.
@@ -520,7 +555,7 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
             for(int gz=Math.floorDiv(z0-2,pitch);gz<=Math.floorDiv(z0+15,pitch);gz++){
             long h=columnHash(gx*pitch,gz*pitch);
             int x=gx*pitch+(int)(h%3),z=gz*pitch+(int)((h>>>12)%3);
-            if(x<x0||x>=x0+16||z<z0||z>=z0+16)continue;
+            if(x<x0||x>=x0+16||z<z0||z>=z0+16||AlpineStructureGuard.weight(protectedAreas,x,z)<.999)continue;
             Plan m=dominantMountain(mountains,x,z);
             Plan lake=dominantLake(lakes,x,z);
             if(m==null){
@@ -535,7 +570,7 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
             }
             double d=mountainDistance(m,x,z),t=1-d/m.radius();
             boolean summit=t>=.71;
-            if(t<.055||inTarn(m,x,z,4)||m.stream().containsKey(key(x,z)))continue;
+            if(t<.055||inTarn(m,x,z,4)||m.stream().containsKey(key(x,z))||openAlpineSite(m,x,z,3))continue;
             BlockPos b=top(level,x,z).above();
             if(Math.abs(b.getY()-1-mountainSurface(m,x,z,d))>3||!level.ensureCanWrite(b))continue;
             var ground=level.getBlockState(b.below());
@@ -561,16 +596,18 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
             if((h%1000)/1000.0>=odds)continue;
             // Small Nordic Taiga spruce and intermediate Grand spruces only.
             // Alternate eligible medium sites so two broad crowns do not collide.
-            int size=!summit&&Math.floorMod(gx+gz,2)==0&&h%10<5?1:0;
+            int size=!summit&&Math.floorMod(gx+gz,2)==0&&h%10<8?1:0;
             if(new NordicTreeFeature(size,true).place(new FeaturePlaceContext<>(Optional.empty(),level,ctx.chunkGenerator(),ctx.random(),b,NoneFeatureConfiguration.INSTANCE)))changed=true;
         }
+        if(columnHash(x0,z0)%220==0&&fallenTree(ctx,mountains,protectedAreas,x0,z0))changed=true;
         for(int x=x0;x<x0+16;x++)for(int z=z0;z<z0+16;z++){
-            if(columnHash(x,z)%100>=64)continue;
+            if(columnHash(x,z)%100>=64||AlpineStructureGuard.weight(protectedAreas,x,z)<.999)continue;
             BlockPos b=top(level,x,z).above();
             if(!level.getBlockState(b.below()).is(Blocks.SNOW_BLOCK)||!level.isEmptyBlock(b)||!level.ensureCanWrite(b))continue;
             Plan m=dominantMountain(mountains,x,z);
             if(m==null||mountainDistance(m,x,z)>m.radius()||inTarn(m,x,z,1)||m.stream().containsKey(key(x,z)))continue;
-            int layers=noise(x,z,22,0x5221L)>.45?2:1;
+            // Snow stays shallow on the climbable branch paths.
+            int layers=openAlpineSite(m,x,z,0)?1:noise(x,z,22,0x5221L)>.45?2:1;
             level.setBlock(b,Blocks.SNOW.defaultBlockState().setValue(net.minecraft.world.level.block.SnowLayerBlock.LAYERS,layers),2);
             changed=true;
         }
@@ -588,6 +625,47 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
         }
         return changed;
     }
+    private static boolean openAlpineSite(Plan m,int x,int z,int margin){
+        if(m==null)return false;
+        AlpineLayout.Trail a=m.layout().trail(x,z);
+        if(a!=null&&a.open()||m.layout().cave(x,z)!=null)return true;
+        if(margin>0)for(int[] d:RING){
+            int xx=x+d[0]*margin,zz=z+d[1]*margin;
+            AlpineLayout.Trail t=m.layout().trail(xx,zz);
+            if(t!=null&&t.open()||m.layout().cave(xx,zz)!=null)return true;
+        }
+        return false;
+    }
+    private static boolean fallenTree(FeaturePlaceContext<NoneFeatureConfiguration> ctx,List<Plan> mountains,List<BoundingBox> protectedAreas,int x0,int z0){
+        WorldGenLevel level=ctx.level();long h=columnHash(x0,z0);
+        Direction dir=Direction.Plane.HORIZONTAL.getRandomDirection(ctx.random());
+        int x=x0+4+(int)((h>>>7)%8),z=z0+4+(int)((h>>>13)%8);
+        Plan m=dominantMountain(mountains,x,z);
+        if(m==null||!onShelf(m,x,z,mountainDistance(m,x,z))||openAlpineSite(m,x,z,5)||inTarn(m,x,z,8))return false;
+        int n=5+(int)((h>>>20)%4);
+        BlockPos first=ground(level,x,z).above();
+        List<BlockPos> logs=new ArrayList<>();
+        for(int i=0;i<n;i++){
+            int xx=x+dir.getStepX()*i,zz=z+dir.getStepZ()*i;
+            if(xx<x0||xx>=x0+16||zz<z0||zz>=z0+16||AlpineStructureGuard.weight(protectedAreas,xx,zz)<.999
+                    ||openAlpineSite(m,xx,zz,2)||m.stream().containsKey(key(xx,zz)))return false;
+            BlockPos pos=new BlockPos(xx,first.getY(),zz);
+            BlockPos natural=ground(level,xx,zz).above();
+            if(Math.abs(natural.getY()-first.getY())>1||!level.ensureCanWrite(pos))return false;
+            BlockState ground=level.getBlockState(pos.below());
+            if(!ground.is(Blocks.SNOW_BLOCK)&&!ground.is(BlockTags.DIRT))return false;
+            BlockState old=level.getBlockState(pos);
+            if(!old.isAir()&&!old.is(Blocks.SNOW)&&!old.canBeReplaced())return false;
+            logs.add(pos);
+        }
+        BlockState wood=NorthernBiomes.LOG.get().defaultBlockState().setValue(RotatedPillarBlock.AXIS,dir.getAxis());
+        for(BlockPos log:logs){
+            level.setBlock(log,wood,2);
+            if(columnHash(log.getX(),log.getZ())%4!=0&&level.isEmptyBlock(log.above())&&Blocks.SNOW.defaultBlockState().canSurvive(level,log.above()))
+                level.setBlock(log.above(),Blocks.SNOW.defaultBlockState(),2);
+        }
+        return true;
+    }
     // Final pass after decoration: no terrestrial plant is allowed to be
     // left unsupported by shaping, and disconnected leaf fragments are removed.
     static boolean cleanSurface(FeaturePlaceContext<NoneFeatureConfiguration> ctx){
@@ -597,9 +675,11 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
         List<Plan> lakes=lakesFor(ctx,x0,z0,0);
         List<Plan> mountains=mountainsFor(ctx,x0,z0);
         if(lakes.isEmpty()&&mountains.isEmpty())return false;
+        List<BoundingBox> protectedAreas=AlpineStructureGuard.collect(level,x0,z0,ctx.chunkGenerator().getSeaLevel());
         boolean changed=false;
         int scanCeiling=level.getChunk(x0>>4,z0>>4).getHighestSectionPosition()+15;
         for(int x=x0;x<x0+16;x++)for(int z=z0;z<z0+16;z++){
+            if(AlpineStructureGuard.weight(protectedAreas,x,z)<.999)continue;
             Plan m=dominantMountain(mountains,x,z);
             Plan lake=dominantLake(lakes,x,z);
             boolean onLake=lake!=null&&lakeDistance(lake,x,z)<=lake.radius()+lake.apron();
@@ -651,7 +731,7 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
     // non-natural/structure blocks remain untouched.
     private static boolean repairIsolatedMountainSpire(WorldGenLevel level,Plan m,int x,int z,int actual,int clear){
         double d=mountainDistance(m,x,z);
-        if(d>m.radius()||inTarn(m,x,z,2)||m.stream().containsKey(key(x,z)))return false;
+        if(d>m.radius()||inTarn(m,x,z,2)||m.stream().containsKey(key(x,z))||m.layout().cave(x,z)!=null)return false;
         int target=(int)Math.round(mountainSurface(m,x,z,d));
         if(actual-target<9)return false;
         BlockPos p=new BlockPos(x,actual,z);
@@ -853,16 +933,17 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
         return phase-Math.floor(phase);
     }
     private static double terraceCurve(double q){
-        if(q<.115)return .43*q/.115;
-        if(q<.86)return .43;
-        return .43+.57*(q-.86)/.14;
+        if(q<.105)return .43*q/.105;
+        if(q<.875)return .43;
+        return .43+.57*(q-.875)/.125;
     }
     private static double benchWeight(double q){
-        return smooth(clamp((q-.10)/.06))*smooth(clamp((.89-q)/.06));
+        return smooth(clamp((q-.09)/.055))*smooth(clamp((.90-q)/.055));
     }
     private static boolean onShelf(Plan p,int x,int z,double d){
         double t=1-d/p.radius(),q=spiralPhase(p,x,z,d);
-        return t>.065&&t<.86&&q>.13&&q<.85;
+        var trail=p.layout().trail(x,z);
+        return (trail!=null&&trail.weight()>.70)||t>.065&&t<.86&&q>.12&&q<.865;
     }
     private static double crest(Plan p,int x,int z,double t){
         double phase=(columnHash(p.x(),p.z())%628)/100.0;
@@ -929,12 +1010,14 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
     private static double mountainSurface(Plan p,int x,int z,double d){
         double natural=mountainHeight(p,x,z,d);
         double td=tarnDistance(p,x,z);
-        if(p.tarn()==null||td>p.tarn().radius()+36)return natural;
-        double edge=td-p.tarn().radius();
-        double shelf=p.tarn().water()+2+smooth(clamp(edge/8))*2.0
-                +noise(x,z,19,0x7151L)*1.25;
-        if(edge<3)shelf=p.tarn().water()+1;
-        return mix(shelf,natural,smooth(clamp((edge-15)/21)));
+        if(p.tarn()!=null&&td<=p.tarn().radius()+36){
+            double edge=td-p.tarn().radius();
+            double shelf=p.tarn().water()+2+smooth(clamp(edge/8))*2.0
+                    +noise(x,z,19,0x7151L)*1.25;
+            if(edge<3)shelf=p.tarn().water()+1;
+            natural=mix(shelf,natural,smooth(clamp((edge-15)/21)));
+        }
+        return AlpineLayout.surface(p.layout(),natural,x,z);
     }
     /** Find a genuine vanilla river near the lower slope. Only choose a
      * connected outlet if the native biome AND bed actually contain water. */
@@ -1104,19 +1187,23 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
         set(level,x,y,z,stone);
     }
     private static int streamWater(StreamCell s){return s==null?Integer.MIN_VALUE:s.water();}
-    private static boolean shapeMountain(WorldGenLevel level,Plan p,int x,int z,double d,int ceiling){
+    private static boolean shapeMountain(WorldGenLevel level,Plan p,int x,int z,double d,int ceiling,double protection){
         int clear=actualHighest(level,x,z,ceiling),actual=groundFrom(level,x,z,clear).getY();
         double t=1-d/p.radius(),td=tarnDistance(p,x,z);
-        if(p.tarn()!=null&&td<=p.tarn().radius())return shapeTarn(level,p,x,z,td,actual,clear);
+        if(p.tarn()!=null&&td<=p.tarn().radius()&&protection>=.999)return shapeTarn(level,p,x,z,td,actual,clear);
         int target=d<=p.radius()?(int)Math.round(mountainSurface(p,x,z,d)):
                 blend(p.y(),actual,smooth(clamp((d-p.radius())/p.apron())));
-        StreamCell stream=p.stream().get(key(x,z));
+        StreamCell stream=protection>=.999?p.stream().get(key(x,z)):null;
         if(stream!=null&&!stream.channel()){
             // Keep the outside edge blended into native terrain, but close
             // the lip beside water even on a steep waterfall.
             target=Math.max(stream.bank()-3,blend(stream.bank(),target,smooth(clamp((stream.distance()-5)/5))));
         }
         target=Math.min(level.getMaxBuildHeight()-12,target);
+        if(protection<.999){
+            target=(int)Math.round(mix(actual,target,protection));
+            if(target==actual)return false;
+        }
         boolean existingRiver=d>p.radius()&&actual<=streamWater(stream)+1
                 &&(level.getBlockState(new BlockPos(x,actual,z)).is(Blocks.WATER)||level.getBlockState(new BlockPos(x,actual,z)).is(Blocks.ICE));
         if(existingRiver&&stream!=null&&Math.abs(actual-stream.water())<=1)return false;
@@ -1146,6 +1233,7 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
         // heightmap or the height of a stray pillar. Preserve caves below it.
         int coreBase=p.y()-24;
         if(d>p.radius())coreBase=blend(coreBase,Math.min(actual,target)-3,smooth(clamp((d-p.radius())/p.apron())));
+        if(protection<.999)coreBase=blend(Math.min(actual,target)-4,coreBase,protection);
         int anchor=solidAnchor(level,x,z,Math.min(Math.min(actual,target-4),coreBase));
         if(!safeTerrainCut(level,x,z,anchor,clear,target))return false;
         long salt=columnHash(p.x(),p.z())&0xffffL;
@@ -1154,12 +1242,53 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
         boolean summit=t>=.65||target>=p.y()+p.rise()*.73;
         BlockState stone=summit?(seam>.47?Blocks.BLUE_ICE:seam>-.25?Blocks.PACKED_ICE:Blocks.ICE).defaultBlockState():
             seam>.53?Blocks.ANDESITE.defaultBlockState():seam<-.58?Blocks.TUFF.defaultBlockState():seam<-.28?Blocks.DIORITE.defaultBlockState():Blocks.STONE.defaultBlockState();
-        boolean exposed=stream!=null||t>.08&&!onShelf(p,x,z,d)&&rock>(summit?.23:.68)&&!inTarn(p,x,z,29);
+        boolean exposed=stream!=null||t>.08&&!onShelf(p,x,z,d)&&rock>(summit?.23:.68)&&!inTarn(p,x,z,29)&&!openAlpineSite(p,x,z,0);
         if(stream!=null)stone=(seam>.31?Blocks.BLUE_ICE:Blocks.PACKED_ICE).defaultBlockState();
         clearAbove(level,x,z,clear,target);
         for(int y=anchor;y<target-3;y++)fillStone(level,x,y,z,y>=target-8&&exposed?stone:Blocks.STONE.defaultBlockState());
         for(int y=target-3;y<target;y++)set(level,x,y,z,exposed?stone:Blocks.DIRT.defaultBlockState());
         set(level,x,target,z,exposed?(rock>.90&&!summit&&stream==null?Blocks.GRAVEL:stone.getBlock()).defaultBlockState():Blocks.SNOW_BLOCK.defaultBlockState());
         return true;
+    }
+
+    /** Carve small side-entry caves into rock only after generating the massif.
+     * Each chunk gets the same immutable cave plan and writes its own columns. */
+    private static void carveAlpineCave(WorldGenLevel level,Plan m,int x,int z){
+        AlpineLayout.Cave cave=m.layout().cave(x,z);
+        if(cave==null||m.stream().containsKey(key(x,z)))return;
+        int ceiling=level.getChunk(x>>4,z>>4).getHighestSectionPosition()+15;
+        int ground=groundFrom(level,x,z,actualHighest(level,x,z,ceiling)).getY();
+        int floor=cave.floor(),roof=cave.roof();
+        // At the front, do not manufacture a roof or raise a floating entrance.
+        if(ground<floor-1||floor<level.getMinBuildHeight()+2||roof>=level.getMaxBuildHeight()-2)return;
+        int top=Math.min(ground,roof-1);
+        BlockPos.MutableBlockPos pos=new BlockPos.MutableBlockPos();
+        for(int y=floor;y<=Math.min(ground,roof);y++){
+            pos.set(x,y,z);
+            BlockState b=level.getBlockState(pos);
+            if(!level.ensureCanWrite(pos)||b.hasBlockEntity()||b.getDestroySpeed(level,pos)<0)return;
+        }
+        long h=columnHash(x,z);
+        if(ground>=floor){
+            BlockState base=(h%7==0?Blocks.BLUE_ICE:h%4==0?Blocks.STONE:Blocks.PACKED_ICE).defaultBlockState();
+            set(level,x,floor,z,base);
+        }
+        for(int y=floor+1;y<=top;y++)set(level,x,y,z,Blocks.CAVE_AIR.defaultBlockState());
+        boolean covered=ground>=roof+1;
+        if(covered){
+            BlockState lining=(h%7==0?Blocks.BLUE_ICE:Blocks.PACKED_ICE).defaultBlockState();
+            set(level,x,roof,z,lining);
+            int room=roof-floor-1;
+            if(cave.chamber()&&(h%100<21||cave.edge()&&h%100<35)){
+                int length=Math.min(Math.max(1,room-3),1+(int)((h>>>11)%3));
+                for(int i=0;i<length;i++){
+                    int size=i==length-1?1:i==0?3:2;
+                    set(level,x,roof-1-i,z,NorthernBiomes.ICE_ICICLE.get().defaultBlockState().setValue(AlpineIcicleBlock.HANGING,true).setValue(AlpineIcicleBlock.SIZE,size));
+                }
+            }else if(cave.chamber()&&room>=4&&h%100>=92){
+                int length=1+(int)((h>>>9)%2);
+                for(int i=0;i<length;i++)set(level,x,floor+1+i,z,NorthernBiomes.ICE_ICICLE.get().defaultBlockState().setValue(AlpineIcicleBlock.HANGING,false).setValue(AlpineIcicleBlock.SIZE,i==length-1?1:3));
+            }
+        }
     }
 }

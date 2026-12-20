@@ -75,5 +75,6 @@
   "block.northern_biomes.frozen_nordic_spruce_leaves": "Nordic Spruce Leaves",
   "block.northern_biomes.frozen_nordic_spruce_sapling": "Nordic Spruce Sapling",
   "biome.northern_biomes.nordic_lake": "Nordic Lake",
-  "biome.northern_biomes.frosted_nordic_meadow": "Frosted Nordic Meadow"
+  "biome.northern_biomes.frosted_nordic_meadow": "Frosted Nordic Meadow",
+  "block.northern_biomes.ice_icicle": "Ice Icicle"
 }

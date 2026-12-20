@@ -94,6 +94,7 @@ public final class NorthernBiomes {
     public static final RegistryObject<Block> PRESSURE_PLATE = block("nordic_spruce_pressure_plate", () -> new PressurePlateBlock(PressurePlateBlock.Sensitivity.EVERYTHING, props(Blocks.SPRUCE_PRESSURE_PLATE), SET));
     public static final RegistryObject<NordicGroundPlant> SHRUB = block("nordic_shrub", () -> new NordicGroundPlant(props(Blocks.FERN), true));
     public static final RegistryObject<NordicGroundPlant> GRASS = block("nordic_grass", () -> new NordicGroundPlant(props(Blocks.GRASS), false));
+    public static final RegistryObject<AlpineIcicleBlock> ICE_ICICLE = block("ice_icicle", () -> new AlpineIcicleBlock(props(Blocks.PACKED_ICE).noOcclusion().strength(.65F).sound(SoundType.GLASS).requiresCorrectToolForDrops()));
     // Retired frozen tree IDs are compatibility aliases only; no new frozen species.
     public static final RegistryObject<LeavesBlock> FROZEN_LEAVES = block("frozen_nordic_spruce_leaves", () -> new LeavesBlock(props(Blocks.SPRUCE_LEAVES)));
     public static final RegistryObject<SaplingBlock> FROZEN_SAPLING = block("frozen_nordic_spruce_sapling", () -> new SaplingBlock(new net.minecraft.world.level.block.grower.AbstractTreeGrower() {
@@ -221,7 +222,7 @@ public final class NorthernBiomes {
             hanging.add(HANGING_SIGN.get()); hanging.add(WALL_HANGING_SIGN.get()); BlockEntityType.HANGING_SIGN.validBlocks = java.util.Set.copyOf(hanging);
             ChestnutWood.setup();
             for (RegistryObject<? extends Block> b : BLOCKS.getEntries()) {
-                if(b.getId().getPath().contains("chestnut"))continue;
+                if(b.getId().getPath().contains("chestnut")||b==ICE_ICICLE)continue;
                 int encouragement = (b == LEAVES || b == FROZEN_LEAVES) ? 30 : b == LOG || b == WOOD || b == STRIPPED_LOG || b == STRIPPED_WOOD ? 5 : 5;
                 int flammability = (b == LEAVES || b == FROZEN_LEAVES) ? 60 : b == LOG || b == WOOD || b == STRIPPED_LOG || b == STRIPPED_WOOD ? 5 : 20;
                 if (b != SAPLING && b != FROZEN_SAPLING && b != GRASS && b != SHRUB && b != NORDIC_LOAM && b != NEEDLE_SOIL && b != POTATO_CROP && b != CARROT_CROP && b != ONION_CROP) ((FireBlock) Blocks.FIRE).setFlammable(b.get(), encouragement, flammability);
