@@ -83,12 +83,12 @@ public final class NordicRegion extends Region {
                 if(arctic&&lakeLand)return NorthernBiomes.GLACIAL_LAKES;
                 return NorthernBiomes.FROSTED_NORDIC_TAIGA;
             }
-            if(h<-.35)return Biomes.SNOWY_PLAINS;
+            if(h<-.35)return flat?NorthernBiomes.NORDIC_FROZEN_PLAINS:Biomes.SNOWY_PLAINS;
             if(h>=-.10){
                 if(arctic&&flat)return NorthernBiomes.DEEP_FROZEN_TAIGA;
                 return flat?NorthernBiomes.FROSTED_NORDIC_MEADOW:NorthernBiomes.FROSTED_NORDIC_TAIGA;
             }
-            if(flat&&p.erosion().min()>=5500)return Biomes.SNOWY_PLAINS;
+            if(flat&&p.erosion().min()>=5500)return NorthernBiomes.NORDIC_FROZEN_PLAINS;
             return flat&&!arctic?NorthernBiomes.FROSTED_NORDIC_MEADOW:NorthernBiomes.FROZEN_NORDIC_TUNDRA;
         }
         if(t<.55){

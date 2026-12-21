@@ -1,7 +1,7 @@
 {
   "parent": "minecraft:block/template_orientable_trapdoor_bottom",
   "textures": {
-    "texture": "minecraft:block/spruce_trapdoor"
+    "texture": "northern_biomes:block/chestnut_trapdoor"
   },
   "render_type": "minecraft:cutout"
 }

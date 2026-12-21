@@ -50,7 +50,14 @@ public final class BareNordicTreeFeature extends Feature<NoneFeatureConfiguratio
                     ||!(state.isAir()||state.is(Blocks.SNOW)||state.canBeReplaced()))return false;
         }
         var wood=NorthernBiomes.LOG.get().defaultBlockState();
-        logs.forEach((p,axis)->level.setBlock(p,wood.setValue(RotatedPillarBlock.AXIS,axis),2));
+        var bark=NorthernBiomes.WOOD.get().defaultBlockState();
+        logs.forEach((p,axis)->{
+            boolean exposed=false;
+            for(Direction dir:Direction.values()){
+                if(dir.getAxis()==axis&&!logs.containsKey(p.relative(dir))&&level.getBlockState(p.relative(dir)).isAir()){exposed=true;break;}
+            }
+            level.setBlock(p,(exposed?bark:wood).setValue(RotatedPillarBlock.AXIS,axis),2);
+        });
         return true;
     }
 }

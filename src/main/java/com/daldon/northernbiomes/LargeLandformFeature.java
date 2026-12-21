@@ -530,6 +530,12 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
         RandomState state=state(ctx);
         List<BoundingBox> protectedAreas=(!mountains.isEmpty()||!lakes.isEmpty()||level.getBiome(new BlockPos(x0+8,ctx.chunkGenerator().getSeaLevel()+5,z0+8)).is(NorthernBiomes.DEEP_FROZEN_TAIGA))
                 ?AlpineStructureGuard.collect(level,x0,z0,ctx.chunkGenerator().getSeaLevel()):List.of();
+        // The plains can intersect a chunk at any of its surface quart cells.
+        boolean plainsHere=false;
+        for(int i=2;i<16&&!plainsHere;i+=4)for(int k=2;k<16;k+=4)
+            if(level.getBiome(ground(level,x0+i,z0+k).above()).is(NorthernBiomes.NORDIC_FROZEN_PLAINS)){plainsHere=true;break;}
+        if(plainsHere&&protectedAreas.isEmpty())protectedAreas=AlpineStructureGuard.collect(level,x0,z0,ctx.chunkGenerator().getSeaLevel());
+        List<BlockPos> plainsEdges=plainsHere?plainsBoundary(ctx,state,x0,z0):List.of();
         // Freeze the original physical scan ceiling before raising any column.
         // Old heightmap estimates sometimes stop below a tall original column.
         int ceiling=level.getChunk(x0>>4,z0>>4).getHighestSectionPosition()+15;
@@ -547,7 +553,8 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
                     changed=true;
                     if(protection>=.999)carveAlpineCave(level,mountain,x,z);
                 }
-            }else if(protection>=.999&&shapeDeepFlat(ctx,state,x,z))changed=true;
+            }else if(plainsHere&&shapeFrozenPlains(ctx,state,x,z,plainsEdges,protection))changed=true;
+            else if(protection>=.999&&shapeDeepFlat(ctx,state,x,z))changed=true;
         }
         // Rebuild heightmaps before using the actual surface to bound the ore lenses.
         if(changed)refreshHeightmaps(level,x0,z0);
@@ -730,7 +737,7 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
             if((h%1000)/1000.0>=odds)continue;
             // Small Nordic Taiga spruce and intermediate Grand spruces only.
             // Alternate eligible medium sites so two broad crowns do not collide.
-            int size=!summit&&Math.floorMod(gx+gz,2)==0&&h%10<8?1:0;
+            int size=!summit&&(Math.floorMod(gx+gz,2)==0||h%10<3)?1:0;
             if(new NordicTreeFeature(size,true).place(new FeaturePlaceContext<>(Optional.empty(),level,ctx.chunkGenerator(),ctx.random(),b,NoneFeatureConfiguration.INSTANCE)))changed=true;
         }
         if(columnHash(x0,z0)%83==0&&fallenTree(ctx,mountains,protectedAreas,x0,z0))changed=true;
@@ -1112,6 +1119,64 @@ public final class LargeLandformFeature extends Feature<NoneFeatureConfiguration
         clearAbove(level,x,z,clear,target);
         // Replace the exposed shallow water / low hummocks, retain original
         // stone deeper under the new snow-and-dirt cap.
+        for(int y=from;y<target;y++){
+            if(y<target-3)fillStone(level,x,y,z,Blocks.STONE.defaultBlockState());
+            else set(level,x,y,z,Blocks.DIRT.defaultBlockState());
+        }
+        set(level,x,target,z,Blocks.SNOW_BLOCK.defaultBlockState());
+        return true;
+    }
+
+    // Sample a fixed global lattice around the chunk. A column's nearest
+    // non-plains point is the same regardless of chunk generation order.
+    private static List<BlockPos> plainsBoundary(FeaturePlaceContext<NoneFeatureConfiguration> ctx,RandomState state,int x0,int z0){
+        List<BlockPos> edges=new ArrayList<>();
+        int y=ctx.chunkGenerator().getSeaLevel()+32;
+        for(int x=x0-48;x<=x0+64;x+=8)for(int z=z0-48;z<=z0+64;z+=8)
+            if(!sample(ctx,state,x,y,z).is(NorthernBiomes.NORDIC_FROZEN_PLAINS))
+                edges.add(new BlockPos(x,0,z));
+        return edges;
+    }
+    private static boolean shapeFrozenPlains(FeaturePlaceContext<NoneFeatureConfiguration> ctx,RandomState state,int x,int z,List<BlockPos> edges,double protection){
+        WorldGenLevel level=ctx.level();
+        BlockPos top=ground(level,x,z);
+        if(!level.getBiome(top.above()).is(NorthernBiomes.NORDIC_FROZEN_PLAINS))return false;
+        int actual=top.getY(),sea=ctx.chunkGenerator().getSeaLevel();
+        if(actual<sea-2)return false;
+        BlockState surface=level.getBlockState(top);
+        boolean wet=waterOrIce(surface)||!surface.getFluidState().isEmpty();
+        if(!replaceableNatural(surface))return false;
+        if(wet){
+            int bed=actual;
+            while(bed>actual-9){
+                BlockState b=level.getBlockState(new BlockPos(x,bed,z));
+                if(!waterOrIce(b)&&b.getFluidState().isEmpty())break;
+                bed--;
+            }
+            if(actual-bed>8)return false;
+            for(int[] d:RING)if(river(sample(ctx,state,x+d[0]*12,actual,z+d[1]*12))||ocean(sample(ctx,state,x+d[0]*12,actual,z+d[1]*12)))return false;
+        }
+        double edgeSquared=48*48;
+        for(BlockPos b:edges){
+            double dx=x-b.getX(),dz=z-b.getZ();
+            edgeSquared=Math.min(edgeSquared,dx*dx+dz*dz);
+        }
+        double edge=Math.sqrt(edgeSquared);
+        double strength=smooth(clamp((edge-10)/38))*protection;
+        if(strength<.001||wet&&strength<.75)return false;
+        int gx=Math.floorDiv(x,96)*96,gz=Math.floorDiv(z,96)*96;
+        double tx=smooth(Math.floorMod(x,96)/96.0),tz=smooth(Math.floorMod(z,96)/96.0);
+        double h=mix(mix(deepGridHeight(ctx,state,gx,gz),deepGridHeight(ctx,state,gx+96,gz),tx),
+                mix(deepGridHeight(ctx,state,gx,gz+96),deepGridHeight(ctx,state,gx+96,gz+96),tx),tz);
+        int target=(int)Math.round(mix(actual,h+noise(x,z,96,0x7812L)*.55,strength));
+        if(wet)target=Math.max(target,sea+1);
+        int clear=highest(level,x,z),from=solidAnchor(level,x,z,Math.min(actual,target)-5);
+        BlockPos support=new BlockPos(x,from,z);
+        if(!level.getBlockState(support).isSolidRender(level,support))return false;
+        if(!safeColumn(level,x,z,from,Math.max(clear,target)))return false;
+        // Build a supported soil cap, even over shallow holes and cave mouths.
+        // Leave deeper geology, ores, and genuine waterways alone.
+        clearAbove(level,x,z,clear,target);
         for(int y=from;y<target;y++){
             if(y<target-3)fillStone(level,x,y,z,Blocks.STONE.defaultBlockState());
             else set(level,x,y,z,Blocks.DIRT.defaultBlockState());

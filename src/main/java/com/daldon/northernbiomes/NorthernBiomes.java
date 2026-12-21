@@ -43,14 +43,15 @@ public final class NorthernBiomes {
     public static final ResourceKey<Biome> GLACIAL_LAKES = ResourceKey.create(Registries.BIOME, id("glacial_lakes"));
     public static final ResourceKey<Biome> DEEP_FROZEN_TAIGA = ResourceKey.create(Registries.BIOME, id("deep_frozen_taiga"));
     public static final ResourceKey<Biome> NORDIC_MOUNTAINS = ResourceKey.create(Registries.BIOME, id("nordic_mountains"));
+    public static final ResourceKey<Biome> NORDIC_FROZEN_PLAINS = ResourceKey.create(Registries.BIOME, id("nordic_frozen_plains"));
     public static boolean openLand(net.minecraft.core.Holder<Biome> biome) {
-        return biome.is(NORDIC_MEADOW) || biome.is(FROSTED_NORDIC_MEADOW) || biome.is(NORDIC_TUNDRA) || biome.is(FROZEN_NORDIC_TUNDRA);
+        return biome.is(NORDIC_FROZEN_PLAINS) || biome.is(NORDIC_MEADOW) || biome.is(FROSTED_NORDIC_MEADOW) || biome.is(NORDIC_TUNDRA) || biome.is(FROZEN_NORDIC_TUNDRA);
     }
     public static boolean barren(net.minecraft.core.Holder<Biome> biome) {
         return biome.is(DEEP_FROZEN_TAIGA);
     }
     public static boolean frosted(net.minecraft.core.Holder<Biome> biome) {
-        return biome.is(FROSTED_NORDIC_TAIGA) || biome.is(GRAND_FROSTED_NORDIC_TAIGA) || biome.is(FROZEN_NORDIC_TUNDRA)
+        return biome.is(NORDIC_FROZEN_PLAINS) || biome.is(FROSTED_NORDIC_TAIGA) || biome.is(GRAND_FROSTED_NORDIC_TAIGA) || biome.is(FROZEN_NORDIC_TUNDRA)
             || biome.is(GLACIAL_LAKES) || biome.is(FROSTED_NORDIC_MEADOW) || biome.is(DEEP_FROZEN_TAIGA) || biome.is(NORDIC_MOUNTAINS);
     }
     public static final DeferredRegister<Block> BLOCKS = DeferredRegister.create(ForgeRegistries.BLOCKS, ID);
@@ -138,6 +139,7 @@ public final class NorthernBiomes {
     public static final RegistryObject<Feature<?>> MIXED_GIANT = FEATURES.register("mixed_nordic_giant", () -> new MixedNordicTreeFeature(true));
     public static final RegistryObject<Feature<?>> UNDERGROWTH = FEATURES.register("nordic_undergrowth", NordicUndergrowthFeature::new);
     public static final RegistryObject<Feature<?>> TREE = FEATURES.register("nordic_spruce_tree", () -> new NordicTreeFeature(true));
+    public static final RegistryObject<Feature<?>> PLAINS_TREE = FEATURES.register("frozen_plains_spruce", PlainsSpruceFeature::new);
     public static final RegistryObject<Feature<?>> SMALL_TREE = FEATURES.register("nordic_spruce_small", () -> new NordicTreeFeature(false));
     public static final RegistryObject<Feature<?>> FOREST_FLOOR = FEATURES.register("nordic_forest_floor", NordicForestFloorFeature::new);
     public static final RegistryObject<Feature<?>> FROSTED_FLOOR = FEATURES.register("frosted_forest_floor", () -> new FrostedLandscapeFeature(false));

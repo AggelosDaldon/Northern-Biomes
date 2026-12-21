@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "minecraft:item/spruce_door"
+    "layer0": "northern_biomes:item/chestnut_door"
   }
 }

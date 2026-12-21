@@ -33,7 +33,6 @@ final class NordicTintModel extends BakedModelWrapper<BakedModel> {
         if(sprite.equals(LEAVES))return LEAF;
         if(sprite.getNamespace().equals("minecraft")){
             switch(sprite.getPath()){
-                case "block/spruce_door_top":case "block/spruce_door_bottom":case "block/spruce_trapdoor":case "item/spruce_door":return PLANK;
                 case "block/oak_log":return CHESTNUT_BARK;
                 case "block/oak_log_top":return CHESTNUT_END;
                 case "block/stripped_oak_log":case "block/stripped_oak_log_top":return CHESTNUT_STRIPPED;

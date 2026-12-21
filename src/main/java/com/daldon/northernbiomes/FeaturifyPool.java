@@ -20,11 +20,12 @@ public final class FeaturifyPool {
     private static final List<ResourceKey<Biome>> NORDIC=List.of(
             NORDIC_TAIGA, GRAND_NORDIC_TAIGA, FROSTED_NORDIC_TAIGA, GRAND_FROSTED_NORDIC_TAIGA,
             NORDIC_MEADOW, FROSTED_NORDIC_MEADOW, NORDIC_TUNDRA, FROZEN_NORDIC_TUNDRA,
-            DEEP_FROZEN_TAIGA, NORDIC_MOUNTAINS, NORDIC_LAKE, GLACIAL_LAKES);
+            DEEP_FROZEN_TAIGA, NORDIC_MOUNTAINS, NORDIC_LAKE, GLACIAL_LAKES, NORDIC_FROZEN_PLAINS);
 
     // Climate centers only for enabled Nordic biomes with no vanilla entries.
     // The user's explicit mappings, when present, take precedence.
     private static Climate.ParameterPoint center(ResourceKey<Biome> key) {
+        if(key==NORDIC_FROZEN_PLAINS) return Climate.parameters(-.75f,-.65f,.4f,.65f,0,0,0);
         if(key==NORDIC_MOUNTAINS) return Climate.parameters(-.7f,.2f,.65f,-.85f,0,.8f,0);
         if(key==GLACIAL_LAKES || key==NORDIC_LAKE)
             return Climate.parameters(key==GLACIAL_LAKES?-.85f:.25f,.6f,.3f,.9f,0,0,0);

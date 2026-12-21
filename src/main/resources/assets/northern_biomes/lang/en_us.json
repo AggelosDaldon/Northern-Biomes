@@ -74,5 +74,6 @@
   "block.northern_biomes.round_nordic_spruce_log": "Round Nordic Spruce Log",
   "block.northern_biomes.stripped_round_nordic_spruce_log": "Stripped Round Nordic Spruce Log",
   "block.northern_biomes.nordic_spruce_fine_wood": "Nordic Spruce Fine Wood",
-  "item.northern_biomes.timber_saw": "Timber Saw"
+  "item.northern_biomes.timber_saw": "Timber Saw",
+  "biome.northern_biomes.nordic_frozen_plains": "Nordic Frozen Plains"
 }

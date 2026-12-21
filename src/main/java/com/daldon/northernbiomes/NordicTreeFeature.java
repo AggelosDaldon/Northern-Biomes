@@ -118,7 +118,20 @@ public final class NordicTreeFeature extends Feature<NoneFeatureConfiguration> {
             }
         }
         BlockState wood=NorthernBiomes.LOG.get().defaultBlockState(),leaf=NorthernBiomes.LEAVES.get().defaultBlockState();
-        for(var e:logs.entrySet())level.setBlock(e.getKey(),wood.setValue(RotatedPillarBlock.AXIS,e.getValue()),2);
+        BlockState bark=NorthernBiomes.WOOD.get().defaultBlockState();
+        for(var e:logs.entrySet()){
+            BlockPos p=e.getKey();Direction.Axis axis=e.getValue();
+            // Hide cut end grain on terminal boughs and trunk tips, while
+            // keeping continuous interior logs available for normal harvesting.
+            boolean exposed=false;
+            for(Direction dir:Direction.values()){
+                if(dir.getAxis()!=axis)continue;
+                BlockPos end=p.relative(dir);
+                if(!logs.containsKey(end)&&!distance.containsKey(end)
+                        &&(level.getBlockState(end).isAir()||level.getBlockState(end).canBeReplaced())){exposed=true;break;}
+            }
+            level.setBlock(p,(exposed?bark:wood).setValue(RotatedPillarBlock.AXIS,axis),2);
+        }
         for(BlockPos p:foliage){Integer d=distance.get(p);if(d!=null)level.setBlock(p,leaf.setValue(LeavesBlock.DISTANCE,d),2);}
         return true;
     }

@@ -16,16 +16,12 @@ public final class NordicClient {
         };
     }
     @SubscribeEvent public static void tintBlocks(RegisterColorHandlersEvent.Block event){
-        event.register((s,l,p,i)->0xFFF9ED,NorthernBiomes.DOOR.get(),NorthernBiomes.TRAPDOOR.get());
-        event.register((s,l,p,i)->0xFFE6C5,ChestnutWood.DOOR.get(),ChestnutWood.TRAPDOOR.get());
         event.register((state,level,pos,index)->NordicTintModel.color(NordicTintModel.PLANK),plankBlocks());
         event.register((state,level,pos,index)->NordicTintModel.color(NordicTintModel.LEAF),NorthernBiomes.LEAVES.get(),NorthernBiomes.FROZEN_LEAVES.get(),NorthernBiomes.SHRUB.get());
         event.register((state,level,pos,index)->NordicTintModel.color(NordicTintModel.STRIPPED),NorthernBiomes.STRIPPED_LOG.get(),NorthernBiomes.STRIPPED_WOOD.get());
         event.register((state,level,pos,index)->NordicTintModel.color(index),ChestnutWood.LOG.get(),ChestnutWood.WOOD.get(),ChestnutWood.STRIP_LOG.get(),ChestnutWood.STRIP_WOOD.get(),ChestnutWood.LEAVES.get());
     }
     @SubscribeEvent public static void tintItems(RegisterColorHandlersEvent.Item event){
-        event.register((s,i)->0xFFF9ED,NorthernBiomes.DOOR.get(),NorthernBiomes.TRAPDOOR.get());
-        event.register((s,i)->0xFFE6C5,ChestnutWood.DOOR.get(),ChestnutWood.TRAPDOOR.get());
         event.register((stack,index)->NordicTintModel.color(NordicTintModel.PLANK),plankBlocks());
         event.register((stack,index)->NordicTintModel.color(NordicTintModel.LEAF),NorthernBiomes.LEAVES.get(),NorthernBiomes.FROZEN_LEAVES.get(),NorthernBiomes.SHRUB.get());
         event.register((stack,index)->NordicTintModel.color(NordicTintModel.STRIPPED),NorthernBiomes.STRIPPED_LOG.get(),NorthernBiomes.STRIPPED_WOOD.get());
